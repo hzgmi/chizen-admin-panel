@@ -946,8 +946,9 @@ async function verifyPayment(orderId){
   var order = state.orders.find(function(o){ return o.id === orderId; });
   if (!order) return;
   
-  // 🚨 Layer 2: منع تأكيد الدفع بدون سند
-  if (!order.payment || !order.payment.receiptUrl) {
+  // 🚨 Layer 2: منع تأكيد الدفع بدون سند (إلا COD)
+  var isCodOrder = (order.payment && (order.payment.method === 'cod' || order.payment.status === 'cod')) || order.paymentMethod === 'cod';
+  if (!isCodOrder && (!order.payment || !order.payment.receiptUrl)) {
     if (window.__chizenToast) window.__chizenToast("❌ لا يمكن تأكيد الدفع", "error", "لا يوجد سند حوالة — يجب رفضه");
     else alert("لا يمكن تأكيد الدفع: لا يوجد سند حوالة");
     return;
@@ -1097,7 +1098,10 @@ async function verifyPayment(orderId){
         if (_waPhone) {
           var _waNum = String(_waPhone).replace(/[^0-9+]/g, '');
           if (_waNum.length === 9 && _waNum.charAt(0) === '7') _waNum = '967' + _waNum;
-          var _waMsg = 'أهلاً ' + (order.customerName || order.name || 'عميل') + '، تم تأكيد دفعتك للطلب #' + String(orderId).slice(-6) + ' بنجاح. سيتم تجهيز طلبك قريباً. — CHIZEN';
+          var _isCod = (order.payment && (order.payment.method === 'cod' || order.payment.status === 'cod'));
+          var _waMsg = _isCod
+            ? 'أهلاً ' + (order.customerName || order.name || 'عميل') + '، تم تأكيد طلبك (دفع عند الاستلام) #' + String(orderId).slice(-6) + '. سيتم تجهيز طلبك قريباً. — CHIZEN'
+            : 'أهلاً ' + (order.customerName || order.name || 'عميل') + '، تم تأكيد دفعتك للطلب #' + String(orderId).slice(-6) + ' بنجاح. سيتم تجهيز طلبك قريباً. — CHIZEN';
           setTimeout(function(){ try { window.open('https://wa.me/' + _waNum + '?text=' + encodeURIComponent(_waMsg), '_blank', 'noopener,noreferrer'); } catch(e){} }, 600);
         }
       } catch(e) { console.warn('[wa] open failed:', e && e.message); }

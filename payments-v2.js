@@ -62,7 +62,7 @@
     if (!c) return;
 
     const pending = state.orders.filter(o =>
-      (o.payment && o.payment.status === 'pending') || o.workflowStatus === 'awaiting_verification'
+      (o.payment && (o.payment.status === 'pending' || o.payment.status === 'cod')) || o.workflowStatus === 'awaiting_verification'
     );
     const verified = state.orders.filter(o =>
       (o.payment && o.payment.status === 'verified') || o.workflowStatus === 'awaiting_categories' || o.workflowStatus === 'payment_confirmed'
@@ -103,6 +103,9 @@
         html += '<div>📱 ' + esc(phone || '—') + '</div>';
         html += '<div>💰 ' + (Number(total)||0) + ' ريال</div>';
         html += '<div>🏦 ' + esc(bank) + '</div>';
+        if (o.payment && o.payment.status === 'cod') {
+          html += '<div style="grid-column:1/-1; color:#fbbf24; font-weight:900; font-size:13px;">💵 دفع عند الاستلام (COD)</div>';
+        }
         html += '</div>';
 
         if (receiptUrl) {
