@@ -912,6 +912,35 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
+          <div class="form-section-title"><span class="num">4b</span> ذاكرة وسعة التخزين (للهواتف)</div>
+          <div class="form-field">
+            <label>ذاكرة الوصول (RAM)</label>
+            <div class="sizes-grid" id="ramGrid">
+              <button type="button" class="size-btn" data-ram="2GB">2GB</button>
+              <button type="button" class="size-btn" data-ram="3GB">3GB</button>
+              <button type="button" class="size-btn" data-ram="4GB">4GB</button>
+              <button type="button" class="size-btn" data-ram="6GB">6GB</button>
+              <button type="button" class="size-btn" data-ram="8GB">8GB</button>
+              <button type="button" class="size-btn" data-ram="12GB">12GB</button>
+              <button type="button" class="size-btn" data-ram="16GB">16GB</button>
+            </div>
+            <small style="color:#64748b; font-size:11px;">اختر ذاكرة الوصول (RAM) المتوفرة.</small>
+          </div>
+          <div class="form-field">
+            <label>سعة التخزين (ROM)</label>
+            <div class="sizes-grid" id="storageGrid">
+              <button type="button" class="size-btn" data-storage="32GB">32GB</button>
+              <button type="button" class="size-btn" data-storage="64GB">64GB</button>
+              <button type="button" class="size-btn" data-storage="128GB">128GB</button>
+              <button type="button" class="size-btn" data-storage="256GB">256GB</button>
+              <button type="button" class="size-btn" data-storage="512GB">512GB</button>
+              <button type="button" class="size-btn" data-storage="1TB">1TB</button>
+            </div>
+            <small style="color:#64748b; font-size:11px;">اختر سعة التخزين (ROM) المتوفرة.</small>
+          </div>
+        </div>
+
+        <div class="form-section">
           <div class="form-section-title"><span class="num">5</span> الألوان (تُربط بالصور)</div>
           <div class="form-field">
             <label>ربط اللون بصورة (إجباري عند إضافة لون)</label>
@@ -1140,6 +1169,9 @@ const state = {
   suppliers: [],
   exchangeRates: { YER:1, SAR:135, USD:505 },
   selectedSizes: [],
+  selectedShoeSizes: [],
+  selectedRams: [],
+  selectedStorages: [],
   colors: [],
   images: [],
   editingProductId: null,
@@ -2908,11 +2940,38 @@ function calculateAutoRates(){
 document.querySelectorAll('.size-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const size = btn.dataset.size;
+    if (!size) return; // skip ram/storage buttons (handled separately)
     btn.classList.toggle('selected');
     if(state.selectedSizes.includes(size)){
       state.selectedSizes = state.selectedSizes.filter(s => s !== size);
     } else {
       state.selectedSizes.push(size);
+    }
+  });
+});
+
+// ذاكرة وسعة التخزين (RAM/ROM) — toggles
+document.querySelectorAll('[data-ram]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const ram = btn.dataset.ram;
+    btn.classList.toggle('selected');
+    if (!state.selectedRams) state.selectedRams = [];
+    if (state.selectedRams.includes(ram)) {
+      state.selectedRams = state.selectedRams.filter(x => x !== ram);
+    } else {
+      state.selectedRams.push(ram);
+    }
+  });
+});
+document.querySelectorAll('[data-storage]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const st = btn.dataset.storage;
+    btn.classList.toggle('selected');
+    if (!state.selectedStorages) state.selectedStorages = [];
+    if (state.selectedStorages.includes(st)) {
+      state.selectedStorages = state.selectedStorages.filter(x => x !== st);
+    } else {
+      state.selectedStorages.push(st);
     }
   });
 });
@@ -3209,6 +3268,8 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
     weight: parseFloat(document.getElementById('pf-weight').value) || null,
     sizes: [...state.selectedSizes],
     shoeSizes: [...(state.selectedShoeSizes || [])],
+    ramOptions: [...(state.selectedRams || [])],
+    storageOptions: [...(state.selectedStorages || [])],
     boxes: parseInt(document.getElementById('pf-boxes')?.value) || 1,
     saleType: document.getElementById('pf-sale-type')?.value || 'box_only',
     colors: [...state.colors],
@@ -3361,6 +3422,9 @@ function renderRecentProducts() {
 function resetForm(){
   document.getElementById('addProductForm').reset();
   state.selectedSizes = [];
+  state.selectedShoeSizes = [];
+  state.selectedRams = [];
+  state.selectedStorages = [];
   state.colors = [];
   state.images = [];
   var addonsList = document.getElementById('pf-addons-list');
