@@ -1389,6 +1389,7 @@ window.rejectTransaction = async function(id){
 function renderMore(){
   var tools = [
     {icon:'🛍️', lbl:'المنتجات', tool:'products'},
+    {icon:'🪪', lbl:'توثيق الهوية', tool:'id_verification'},
     {icon:'🚗', lbl:'حراج', tool:'listings'},
     {icon:'📅', lbl:'الحجوزات', tool:'bookings'},
     {icon:'🏷️', lbl:'الماركات', tool:'brands'},
@@ -1398,6 +1399,7 @@ function renderMore(){
     {icon:'🖼️', lbl:'البانرات', tool:'banners'},
     {icon:'💳', lbl:'الديون', tool:'transactions'},
     {icon:'💳', lbl:'طرق الدفع', tool:'payments'},
+    {icon:'✅', lbl:'تأكيد الدفع', tool:'payment_verify'},
     {icon:'🔔', lbl:'الإشعارات', tool:'notifications'},
     {icon:'📊', lbl:'تقارير', tool:'reports'},
     {icon:'👤', lbl:'حسابي', tool:'profile'},
@@ -1429,6 +1431,11 @@ document.addEventListener('click', async function(e){
   if (tool === 'transactions') return showTransactionsList();
   if (tool === 'notifications') return showNotificationManager();
   if (tool === 'payments') return showPaymentsManager();
+  if (tool === 'payment_verify') {
+    if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') return window.PaymentsV2.refresh();
+    setTimeout(function(){ if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') window.PaymentsV2.refresh(); }, 800);
+    return;
+  }
   if (tool === 'verified_payments') return showVerifiedPayments();
   if (tool === 'reports') return showReports();
   if (tool === 'profile') return showProfile();
