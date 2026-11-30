@@ -782,6 +782,20 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
               <input type="text" id="pf-sku" placeholder="IP15PM">
             </div>
           </div>
+          <div class="form-row two">
+            <div class="form-field">
+              <label for="pf-subcat">🗂️ القسم الفرعي</label>
+              <select id="pf-subcat"><option value="">— بدون قسم فرعي —</option></select>
+              <small style="color:#64748b; font-size:11px;">يظهر كتصفية داخل القسم في التطبيق.</small>
+            </div>
+            <div class="form-field">
+              <label for="pf-newsub">➕ إضافة قسم فرعي</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="pf-newsub" placeholder="مثال: إكسسوارات الهواتف" style="flex:1;">
+                <button type="button" onclick="addSubcatInline()" style="padding:8px 12px; background:#eff6ff; color:#2563eb; border:1px dashed #bfdbfe; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">إضافة</button>
+              </div>
+            </div>
+          </div>
           <div class="form-field">
             <label for="pf-supplier">🚚 المورد <span class="req">*</span></label>
             <select id="pf-supplier" required><option value="">-- اختر --</option></select>
@@ -1526,6 +1540,7 @@ async function loadProducts() {
     console.log('[FIRESTORE] products loaded:', products.length, '/', snap.size, 'total (filtered to cat:', cat, ')');
     renderProducts();
     updateStats();
+    try { renderSubcatSelect(); } catch(e) {}
     console.log("[products] cat:", cat, "fetched:", snap.size, "matched:", products.length);
   } catch(e) {
     console.error('[FIRESTORE] products error:', e);
@@ -1610,6 +1625,7 @@ async function initPanel(user, cat) {
   state.user = user;
   state.cat = cat;
   window.__CATEGORY__ = cat;
+  try { loadSubcats(); } catch(e) { console.warn('[subcats]', e); }
 
   var catNameEl = document.getElementById('catName');
   if (catNameEl) {
@@ -3289,6 +3305,9 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
 
   product.category = state.cat;
   product.categories = [state.cat];
+  var _subSel = document.getElementById('pf-subcat');
+  product.subcat = (_subSel && _subSel.value) ? _subSel.value : null;
+  product.subcats = product.subcat ? [product.subcat] : [];
   product.status = 'pending_review';
   product.createdAt = firebase.firestore.FieldValue.serverTimestamp();
 
@@ -3306,6 +3325,174 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
   });
 });
 
+
+// ═══ الأقسام الفرعية ═══
+var DEFAULT_SUBS = {
+  electronics: [
+    { key: 'phones', name: 'الهواتف' },
+    { key: 'phone_accessories', name: 'إكسسوارات الهواتف' },
+    { key: 'computers', name: 'كمبيوتر ولابتوب' },
+    { key: 'tablets', name: 'تابلت' },
+    { key: 'audio', name: 'سماعات وصوتيات' },
+    { key: 'gaming', name: 'ألعاب' },
+    { key: 'cameras', name: 'كاميرات' },
+    { key: 'smart_watches', name: 'ساعات ذكية' }
+  ],
+  fashion: [
+    { key: 'men_fashion', name: 'أزياء رجالية' },
+    { key: 'women_fashion', name: 'أزياء نسائية' },
+    { key: 'bags', name: 'شنط' },
+    { key: 'watches', name: 'ساعات' },
+    { key: 'sunglasses', name: 'نظارات' },
+    { key: 'jewelry', name: 'مجوهرات' }
+  ],
+  clothing: [
+    { key: 'men_clothing', name: 'ملابس رجالية' },
+    { key: 'women_clothing', name: 'ملابس نسائية' },
+    { key: 'kids_clothing', name: 'ملابس أطفال' },
+    { key: 'accessories', name: 'إكسسوارات' }
+  ],
+  shoes_bags: [
+    { key: 'men_shoes', name: 'أحذية رجالية' },
+    { key: 'women_shoes', name: 'أحذية نسائية' },
+    { key: 'sports_shoes', name: 'أحذية رياضية' },
+    { key: 'bags', name: 'شنط' },
+    { key: 'wallets', name: 'محافظ' }
+  ],
+  beauty: [
+    { key: 'perfumes', name: 'عطور' },
+    { key: 'makeup', name: 'مكياج' },
+    { key: 'skincare', name: 'العناية بالبشرة' },
+    { key: 'hair_care', name: 'العناية بالشعر' }
+  ],
+  kids_sports: [
+    { key: 'kids_toys', name: 'ألعاب أطفال' },
+    { key: 'kids_clothing', name: 'ملابس أطفال' },
+    { key: 'sports_tools', name: 'أدوات رياضية' },
+    { key: 'fitness', name: 'لياقة بدنية' }
+  ],
+  home: [
+    { key: 'home_tools', name: 'أدوات منزلية' },
+    { key: 'home_kitchen', name: 'أدوات مطبخية' },
+    { key: 'furniture', name: 'أثاث' },
+    { key: 'decor', name: 'ديكور' },
+    { key: 'bedding', name: 'مفروشات' }
+  ],
+  supermarket: [
+    { key: 'food', name: 'مواد غذائية' },
+    { key: 'drinks', name: 'مشروبات' },
+    { key: 'cleaning', name: 'مواد تنظيف' },
+    { key: 'personal_care', name: 'عناية شخصية' }
+  ]
+};
+// مرادفات مفاتيح الأقسام القديمة
+var CAT_ALIASES = {
+  shoes: 'shoes_bags',
+  perfume: 'beauty',
+  accessories: 'clothing',
+  kids: 'kids_sports'
+};
+
+function resolveSubcatKey(cat) {
+  if (!cat) return cat;
+  return DEFAULT_SUBS[cat] ? cat : (CAT_ALIASES[cat] || cat);
+}
+
+function currentSubcats() {
+  var cat = resolveSubcatKey(state.cat);
+  var list = (DEFAULT_SUBS[cat] || []).slice();
+  var seen = {};
+  list.forEach(function(s) { seen[s.key] = 1; });
+  // من قاعدة البيانات (config/categories)
+  try {
+    var dbCat = (state.dbSubcats || {})[cat];
+    if (dbCat && dbCat.length) {
+      dbCat.forEach(function(s) {
+        if (!seen[s.key]) { seen[s.key] = 1; list.push(s); }
+      });
+    }
+  } catch(e) {}
+  // من المنتجات الموجودة (تصفيات مستخدمة فعلاً)
+  try {
+    (products || []).forEach(function(p) {
+      if (resolveSubcatKey(p.category) !== cat) return;
+      var subs = Array.isArray(p.subcats) ? p.subcats : (p.subcat ? [p.subcat] : []);
+      subs.forEach(function(k) {
+        if (k && !seen[k]) { seen[k] = 1; list.push({ key: k, name: k }); }
+      });
+    });
+  } catch(e) {}
+  return list;
+}
+
+async function loadSubcats() {
+  try {
+    var doc = await db.collection('config').doc('categories').get();
+    var data = doc.exists ? (doc.data() || {}) : {};
+    var arr = Array.isArray(data.list) ? data.list : [];
+    var map = {};
+    arr.forEach(function(c) {
+      if (!c) return;
+      var key = resolveSubcatKey(c.key);
+      if (key) map[key] = Array.isArray(c.subs) ? c.subs : (Array.isArray(c.subcats) ? c.subcats : []);
+    });
+    state.dbSubcats = map;
+  } catch(e) {
+    console.warn('[subcats] load failed:', e && e.message);
+    state.dbSubcats = {};
+  }
+  renderSubcatSelect();
+}
+
+function renderSubcatSelect() {
+  var sel = document.getElementById('pf-subcat');
+  if (!sel) return;
+  var subs = currentSubcats();
+  var prev = sel.value;
+  sel.innerHTML = '<option value="">— بدون قسم فرعي —</option>' + subs.map(function(s) {
+    return '<option value="' + chzEsc(s.key) + '">' + chzEsc(s.name) + '</option>';
+  }).join('');
+  if (prev) sel.value = prev;
+}
+
+async function addSubcatInline() {
+  var inp = document.getElementById('pf-newsub');
+  if (!inp) return;
+  var name = (inp.value || '').trim();
+  if (!name) { showToast('⚠️ اكتب اسم القسم الفرعي', 'error'); return; }
+  var cat = resolveSubcatKey(state.cat);
+  var key = name.toLowerCase().replace(/\s+/g, '_').replace(/[^\w\u0600-\u06FF_]/g, '').slice(0, 40) || ('sub_' + Date.now());
+  var subs = currentSubcats();
+  var exists = subs.some(function(s) { return s.key === key || s.name === name; });
+  if (!exists) subs.push({ key: key, name: name });
+
+  // حفظ في config/categories
+  try {
+    var doc = await db.collection('config').doc('categories').get();
+    var data = doc.exists ? (doc.data() || {}) : {};
+    var arr = Array.isArray(data.list) ? data.list.slice() : [];
+    var idx = -1;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && resolveSubcatKey(arr[i].key) === cat) { idx = i; break; }
+    }
+    if (idx > -1) {
+      arr[idx].subs = subs;
+    } else {
+      arr.push({ key: cat, name: cat, subs: subs });
+    }
+    await db.collection('config').doc('categories').set({ list: arr }, { merge: true });
+    state.dbSubcats = state.dbSubcats || {};
+    state.dbSubcats[cat] = subs;
+    showToast('✅ تمت إضافة القسم الفرعي', 'success');
+  } catch(e) {
+    console.warn('[subcats] save failed:', e && e.message);
+    showToast('⚠️ حُفظ محلياً فقط: ' + (e.message || ''), 'error');
+  }
+  inp.value = '';
+  renderSubcatSelect();
+  var sel = document.getElementById('pf-subcat');
+  if (sel) sel.value = key;
+}
 
 function addSpecRow(key, value) {
   var list = document.getElementById('pf-specs-list');

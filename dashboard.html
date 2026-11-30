@@ -298,7 +298,7 @@ initAdminDashboard();
 async function loadAll(){
   // ═══ نستخدم allSettled بدلاً من all — لا تفشل الدالة إذا فشل استعلام واحد ═══
   var queries = [
-    db.collection('orders').orderBy('createdAt','desc').limit(20).get(),
+    db.collection('orders').orderBy('createdAt','desc').limit(200).get(),
     db.collection('products').get(),
     db.collection('users').get(),
     db.collection('bookings').get(),
@@ -324,7 +324,7 @@ async function loadAll(){
   // حفظ آخر مستند لتحميل المزيد
   var ordersSnap = safeGet(0, {docs:[]});
   state.ordersLastDoc = (ordersSnap.docs && ordersSnap.docs.length > 0) ? ordersSnap.docs[ordersSnap.docs.length - 1] : null;
-  state.hasMoreOrders = (ordersSnap.docs && ordersSnap.docs.length === 20);
+  state.hasMoreOrders = (ordersSnap.docs && ordersSnap.docs.length === 200);
   state.products = mapDocs(safeGet(1, {docs:[]}));
   state.users = mapDocs(safeGet(2, {docs:[]}));
   state.bookings = mapDocs(safeGet(3, {docs:[]}));
@@ -944,7 +944,19 @@ window.__viewReceipt = function(url){
 
 async function verifyPayment(orderId){
   var order = state.orders.find(function(o){ return o.id === orderId; });
-  if (!order) return;
+  // ★ إن لم يكن الطلب محمّلاً محلياً (تحميل محدود) نجلبه مباشرة من Firestore
+  if (!order && orderId) {
+    try {
+      var osnap = await db.collection('orders').doc(orderId).get();
+      if (osnap.exists) { order = Object.assign({ id: osnap.id }, osnap.data()); }
+    } catch(e) { console.warn('[verifyPayment] fetch order failed:', e && e.message); }
+  }
+  if (!order) {
+    if (window.__chizenToast) window.__chizenToast("❌ الطلب غير موجود", "error", "تعذر العثور على الطلب — حدّث الصفحة");
+    else alert("الطلب غير موجود");
+    return;
+  }
+  order.payment = order.payment || {};
   
   // 🚨 Layer 2: منع تأكيد الدفع بدون سند (إلا COD)
   var isCodOrder = (order.payment && (order.payment.method === 'cod' || order.payment.status === 'cod')) || order.paymentMethod === 'cod';
@@ -954,13 +966,13 @@ async function verifyPayment(orderId){
     return;
   }
   
-  if (!order.payment.bankId && !order.payment.method) {
+  if (!isCodOrder && !order.payment.bankId && !order.payment.method) {
     if (window.__chizenToast) window.__chizenToast("❌ طريقة الدفع غير محددة", "error", "العميل لم يحدد البنك");
     else alert("طريقة الدفع غير محددة");
     return;
   }
   
-  if (!confirm("تأكيد الدفع لهذا الطلب؟\n\nالسند: موجود ✅")) return;
+  // (أُزيل تأكيد مزدوج: ضغطة واحدة تكفي)
   
   try {
     var updates = {
@@ -1103,7 +1115,17 @@ async function rejectPayment(orderId, reason){
   if (!confirm('رفض الدفع؟ السبب: ' + reason)) return;
   try {
     var order = state.orders.find(function(o){ return o.id === orderId; });
-    if (!order) return;
+    if (!order && orderId) {
+      try {
+        var _osnap = await db.collection('orders').doc(orderId).get();
+        if (_osnap.exists) order = Object.assign({ id: _osnap.id }, _osnap.data());
+      } catch(e) { console.warn('[rejectPayment] fetch order failed:', e && e.message); }
+    }
+    if (!order) {
+      if (window.__chizenToast) window.__chizenToast("❌ الطلب غير موجود", "error");
+      return;
+    }
+    order.payment = order.payment || {};
     
     if (!orderId) {
       if (window.__chizenToast) window.__chizenToast("❌ خطأ", "error", "معرف الطلب غير صالح");
@@ -1418,8 +1440,9 @@ document.addEventListener('click', async function(e){
   if (tool === 'notifications') return showNotificationManager();
   if (tool === 'payments') return showPaymentsManager();
   if (tool === 'payment_verify') {
-    if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') return window.PaymentsV2.refresh();
-    setTimeout(function(){ if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') window.PaymentsV2.refresh(); }, 800);
+    state.activeTab = 'payments';
+    if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') return window.PaymentsV2.refresh(true);
+    setTimeout(function(){ if (window.PaymentsV2 && typeof window.PaymentsV2.refresh === 'function') window.PaymentsV2.refresh(true); }, 800);
     return;
   }
   if (tool === 'id_verification') return showIdVerification();

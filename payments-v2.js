@@ -13,6 +13,7 @@
 
   async function refresh(force = false) {
     if (!state.db) return;
+    startLive();
     if (state.loaded && !force) {
       renderSection();
       _fetchAndUpdate();
@@ -23,23 +24,55 @@
     await _fetchAndUpdate();
   }
 
+  function sortOrders(list) {
+    return list.sort(function(a, b) {
+      function ms(v) { try { return v && v.toDate ? v.toDate().getTime() : new Date(v).getTime(); } catch(e) { return 0; } }
+      return ms(b.createdAt) - ms(a.createdAt);
+    });
+  }
+
+  function updateBadge(pendingCount) {
+    const badges = document.querySelectorAll('[data-tab="payments"] .nav-badge, #paymentsBadge');
+    badges.forEach(b => {
+      b.textContent = pendingCount;
+      b.style.display = pendingCount > 0 ? 'block' : 'none';
+    });
+  }
+
+  let liveUnsub = null;
+  function startLive() {
+    if (liveUnsub || !state.db) return;
+    try {
+      liveUnsub = state.db.collection('orders').limit(500).onSnapshot(function(snap) {
+        const arr = [];
+        snap.forEach(d => { const o = d.data(); o.id = d.id; arr.push(o); });
+        state.orders = sortOrders(arr);
+        state.loaded = true;
+        const pendingCount = state.orders.filter(o =>
+          (o.payment && (o.payment.status === 'pending' || o.payment.status === 'cod')) || o.workflowStatus === 'awaiting_verification'
+        ).length;
+        updateBadge(pendingCount);
+        if (window.state && window.state.activeTab === 'payments') renderSection();
+      }, function(err) {
+        console.warn('[PaymentsV2] live listener:', err && err.message);
+        liveUnsub = null;
+      });
+    } catch(e) { console.warn('[PaymentsV2] live start failed:', e && e.message); }
+  }
+
   async function _fetchAndUpdate() {
     try {
-      const snap = await state.db.collection('orders').orderBy('createdAt', 'desc').limit(500).get();
-      state.orders = [];
-      snap.forEach(d => { const o = d.data(); o.id = d.id; state.orders.push(o); });
+      const snap = await state.db.collection('orders').limit(500).get();
+      const arr = [];
+      snap.forEach(d => { const o = d.data(); o.id = d.id; arr.push(o); });
+      state.orders = sortOrders(arr);
       state.loaded = true;
 
       const pendingCount = state.orders.filter(o =>
-        (o.payment && o.payment.status === 'pending') || o.workflowStatus === 'awaiting_verification'
+        (o.payment && (o.payment.status === 'pending' || o.payment.status === 'cod')) || o.workflowStatus === 'awaiting_verification'
       ).length;
 
-      const badges = document.querySelectorAll('[data-tab="payments"] .nav-badge, #paymentsBadge');
-      badges.forEach(b => {
-        b.textContent = pendingCount;
-        b.style.display = pendingCount > 0 ? 'block' : 'none';
-      });
-
+      updateBadge(pendingCount);
       renderSection();
     } catch(e) {
       console.error('[PaymentsV2] fetch failed:', e);
