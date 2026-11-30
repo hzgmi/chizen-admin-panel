@@ -1091,21 +1091,7 @@ async function verifyPayment(orderId){
     if (window.__chizenToast) window.__chizenToast("✅ تم تأكيد الدفع", "success");
     else alert("✅ تم تأكيد الدفع");
 
-    // ═══ إشعار WhatsApp للعميل (غير حظر) ═══
-    (function(){
-      try {
-        var _waPhone = order.phone || order.customerPhone || '';
-        if (_waPhone) {
-          var _waNum = String(_waPhone).replace(/[^0-9+]/g, '');
-          if (_waNum.length === 9 && _waNum.charAt(0) === '7') _waNum = '967' + _waNum;
-          var _isCod = (order.payment && (order.payment.method === 'cod' || order.payment.status === 'cod'));
-          var _waMsg = _isCod
-            ? 'أهلاً ' + (order.customerName || order.name || 'عميل') + '، تم تأكيد طلبك (دفع عند الاستلام) #' + String(orderId).slice(-6) + '. سيتم تجهيز طلبك قريباً. — CHIZEN'
-            : 'أهلاً ' + (order.customerName || order.name || 'عميل') + '، تم تأكيد دفعتك للطلب #' + String(orderId).slice(-6) + ' بنجاح. سيتم تجهيز طلبك قريباً. — CHIZEN';
-          setTimeout(function(){ try { window.open('https://wa.me/' + _waNum + '?text=' + encodeURIComponent(_waMsg), '_blank', 'noopener,noreferrer'); } catch(e){} }, 600);
-        }
-      } catch(e) { console.warn('[wa] open failed:', e && e.message); }
-    })();
+    // ═══ إشعار WhatsApp: معطّل — لا نفتح واتساب تلقائياً ═══
     // (تم تعطيل reloadData — لأنها تمسح صفحة المدفوعات المؤكدة)
   } catch(e){ 
     if (window.__chizenToast) window.__chizenToast("❌ " + e.message, "error");
