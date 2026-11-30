@@ -1969,17 +1969,57 @@ async function showIdVerification(){
   } catch(e) {}
 
   // Load users with pending ID verification
-  var pending = [];
+  var all = [];
   try {
     var snap = await db.collection('users').get();
     snap.forEach(function(d){
       var u = d.data(); u.uid = d.id;
-      if (u.idFrontUrl && u.idVerified !== true) pending.push(u);
+      if (u.idFrontUrl && u.idVerified !== true) all.push(u);
     });
   } catch(e) { console.error('load users failed', e); }
 
+  // ★ توثيق تلقائي للسجلات النظيفة (صورة أمامية + اسم + بريد + غير محظور)
+  function isClean(u){ return !!(u.idFrontUrl && u.name && u.email && !u.codBlocked); }
+  var autoCount = 0;
+  if (!window.__idAutoBusy) {
+    var cleanList = all.filter(isClean);
+    if (cleanList.length) {
+      window.__idAutoBusy = true;
+      for (var ci = 0; ci < cleanList.length; ci++) {
+        var cu = cleanList[ci];
+        try {
+          await db.collection('users').doc(cu.uid).update({
+            idVerified: true,
+            idStatus: 'verified',
+            idVerifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            idVerifiedBy: (state.user && state.user.uid) || 'auto'
+          });
+          try {
+            await db.collection('notifications').add({
+              userId: cu.uid,
+              title: '✅ تم توثيق حسابك بنجاح',
+              body: 'أصبح بإمكانك استخدام الدفع عند الاستلام للطلبات التي تتجاوز السقف المحدد، وفق شروط الخدمة.',
+              type: 'account', event: 'id_verified', icon: '✅',
+              read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          } catch(e) {}
+          cu.idVerified = true;
+          autoCount++;
+        } catch(e) { console.warn('auto-verify failed', cu.uid, e.message); }
+      }
+      window.__idAutoBusy = false;
+    }
+  }
+
+  var pending = all.filter(function(u){ return u.idVerified !== true; });
+  var issuesCount = pending.length;
+
   var html = '';
   html += '<div class="vst">🪪 توثيق الهوية (' + pending.length + ' بانتظار)</div>';
+
+  if (autoCount > 0) {
+    html += '<div style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.4);border-radius:12px;padding:12px;margin-bottom:14px;font-size:12px;color:#86efac;font-weight:800;">🤖 تم التوثيق التلقائي لـ ' + autoCount + ' حساب (بيانات مكتملة) — وأُرسل إشعار للعميل.</div>';
+  }
 
   // Threshold setting
   html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.25);border-radius:16px;padding:16px;margin-bottom:16px;">';
@@ -1991,14 +2031,20 @@ async function showIdVerification(){
   html += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;">الطلبات التي تتجاوز هذا الحد تتطلب توثيق هوية (COD).</div>';
   html += '</div>';
   html += '<div style="margin-bottom:16px;">';
-  html += '<button onclick="window.__autoVerifyClean()" style="width:100%;padding:12px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:none;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;">🤖 توثيق تلقائي (السجلات النظيفة)</button>';
-  html += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;text-align:center;">يوثق تلقائياً السجلات التي تحتوي على صورة أمامية + اسم + بريد.</div>';
+  html += '<button onclick="window.__autoVerifyClean()" style="width:100%;padding:12px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:none;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;">🤖 إعادة التوثيق التلقائي</button>';
+  html += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;text-align:center;">يتم تلقائياً عند فتح الصفحة: توثيق السجلات المكتملة (صورة + اسم + بريد). تبقى الحالات الناقصة للمراجعة اليدوية.</div>';
   html += '</div>';
 
   if (!pending.length) {
     html += '<div class="vempty"><div class="vempty-icon">✅</div><div class="vempty-txt">لا توجد طلبات توثيق بانتظار</div></div>';
   } else {
+    html += '<div style="font-weight:900;color:#fbbf24;font-size:13px;margin:0 0 10px;">⚠️ تحتاج مراجعة يدوية (' + issuesCount + ')</div>';
     pending.forEach(function(u) {
+      var reasons = [];
+      if (!u.name) reasons.push('الاسم غير متوفر');
+      if (!u.email) reasons.push('البريد غير متوفر');
+      if (!u.idBackUrl) reasons.push('الصورة الخلفية غير مرفوعة');
+      if (u.codBlocked) reasons.push('COD محظور — يحتاج مراجعة');
       var front = u.idFrontUrl || '';
       var back = u.idBackUrl || '';
       var type = u.idType || 'id_card';
@@ -2009,6 +2055,7 @@ async function showIdVerification(){
       html += '<div class="vreview-name">' + esc(u.name || u.email || '—') + '</div>';
       html += '<div class="vreview-sub">📧 ' + esc(u.email || '—') + '</div>';
       html += '<div class="vreview-sub">🪪 ' + esc(typeLabel) + ' · 📅 ' + (u.idSubmittedAt ? new Date(u.idSubmittedAt).toLocaleDateString('ar-YE') : '—') + '</div>';
+      if (reasons.length) html += '<div class="vreview-sub" style="color:#fbbf24;font-weight:800;">⚠️ ' + esc(reasons.join(' · ')) + '</div>';
       html += (u.codBlocked ? '<div class="vreview-sub" style="color:#ef4444;font-weight:900;">🚫 COD محظور</div>' : '');
       html += '</div>';
       html += '</div>';
