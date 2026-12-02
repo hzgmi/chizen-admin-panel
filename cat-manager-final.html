@@ -1494,7 +1494,7 @@ async function fetchProductsSnap(cat) {
   var seen = {}, docs = [], err = null;
   function add(s) { s.forEach(function(d) { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }); }
   // نقرأ المنتجات ثم نفلترها حسب مجموعة القسم (يدعم المفاتيح القديمة kids/sports/tools)
-  try { add(await db.collection('products').limit(500).get()); } catch (e) { err = e; console.warn('[products] all:', e.message); }
+  try { add(await db.collection('products').limit(200).get()); } catch (e) { err = e; console.warn('[products] all:', e.message); }
   if (!docs.length && err) chzFail('المنتجات', err);
   return chzSnap(docs);
 }
@@ -1510,8 +1510,8 @@ function startLive() {
       t = setTimeout(fn, 400);
     }, function(e) { console.warn('[live ' + label + ']', e.message); });
   }
-  watch('orders', db.collection('orders').orderBy('createdAt', 'desc').limit(200), function() { loadOrders().catch(function(e) { console.warn(e); }); });
-  watch('products', db.collection('products').limit(500), function() { loadProducts().catch(function(e) { console.warn(e); }); });
+  watch('orders', db.collection('orders').orderBy('createdAt', 'desc').limit(100), function() { loadOrders().catch(function(e) { console.warn(e); }); });
+  watch('products', db.collection('products').limit(200), function() { loadProducts().catch(function(e) { console.warn(e); }); });
   if (state.user) watch('notifs', db.collection('notifications').where('userId', '==', state.user.uid).limit(20), function() { loadNotifications().catch(function(e) { console.warn(e); }); });
 }
 
