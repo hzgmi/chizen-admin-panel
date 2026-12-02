@@ -1989,7 +1989,9 @@ function __cfgName(item){
   if (item == null) return '—';
   if (typeof item === 'string') return item;
   if (typeof item === 'number') return String(item);
-  if (typeof item === 'object') return item.name || item.title || item.ar || item.label || item.id || '—';
+  if (typeof item === 'object') {
+    return item.name || item.nameAr || item.nameEn || item.title || item.ar || item.label || item.brand || item.value || item.key || item.id || '—';
+  }
   return String(item);
 }
 
@@ -2094,7 +2096,18 @@ window.__configEdit = async function(docName, index){
       return;
     }
     if (v && typeof v === 'object') {
-      entry.value = Object.assign({}, v, { name: newName.trim() });
+      var upd = Object.assign({}, v);
+      if (typeof v.nameAr === 'string' || typeof v.nameEn === 'string') {
+        // الماركات: العميل يقرأ nameAr/nameEn
+        upd.nameAr = newName.trim();
+        if (!upd.nameEn) upd.nameEn = newName.trim();
+      } else if (typeof v.title === 'string') {
+        // البانرات: العنوان هو title
+        upd.title = newName.trim();
+      } else {
+        upd.name = newName.trim();
+      }
+      entry.value = upd;
     } else {
       entry.value = newName.trim();
     }
