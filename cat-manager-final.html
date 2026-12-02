@@ -621,6 +621,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
     <div class="brand-text">
       <h1>شيزن</h1>
       <span>لوحة مدير القسم</span>
+      <span id="catName" style="display:inline-block;margin-top:4px;padding:3px 10px;border-radius:20px;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;font-size:11px;font-weight:800;">—</span>
     </div>
   </div>
   <div class="topbar-right">
@@ -765,6 +766,13 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
     </div>
 
     <div class="form-card">
+      <div id="catLockBanner" style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(124,58,237,0.08),rgba(236,72,153,0.08));border:1px solid rgba(124,58,237,0.25);">
+        <span style="font-size:20px;">🏷️</span>
+        <div style="font-size:13px;font-weight:800;color:#4c1d95;line-height:1.6;">
+          هذا المنتج سيُضاف إلى قسم <b id="catLockName" style="color:#7c3aed;">—</b> فقط
+          <div style="font-size:11px;font-weight:700;color:#64748b;margin-top:2px;">الماركات والموردون والأقسام الفرعية معروضة حسب قسمك — لا يمكن تغيير القسم.</div>
+        </div>
+      </div>
       <form id="addProductForm" novalidate>
         <div class="form-section">
           <div class="form-section-title"><span class="num">1</span> المعلومات الأساسية</div>
@@ -1301,18 +1309,41 @@ const FIXED_BRANDS = {
     { en: 'Disney', ar: 'ديزني', logo: 'https://cdn.worldvectorlogo.com/logos/disney-1.svg' },
     { en: 'Barbie', ar: 'باربي', logo: 'https://cdn.worldvectorlogo.com/logos/barbie-1.svg' }
   ],
-  supermarket: [],
+  supermarket: [
+    { en: 'Almarai', ar: 'المراعي', logo: '' },
+    { en: 'Nadec', ar: 'نادك', logo: '' },
+    { en: 'Nestlé', ar: 'نستله', logo: '' },
+    { en: 'Unilever', ar: 'يونيليفر', logo: '' }
+  ],
   home: [
-    { en: 'IKEA', ar: 'ايكيا', logo: 'https://cdn.worldvectorlogo.com/logos/ikea-1.svg' }
+    { en: 'IKEA', ar: 'ايكيا', logo: 'https://cdn.worldvectorlogo.com/logos/ikea-1.svg' },
+    { en: 'Philips', ar: 'فيليبس', logo: '' },
+    { en: 'Tefal', ar: 'تيفال', logo: '' },
+    { en: 'Moulinex', ar: 'مولينكس', logo: '' },
+    { en: 'Bosch', ar: 'بوش', logo: '' }
   ],
   beauty: [
     { en: "L'Oréal", ar: 'لوريال', logo: 'https://cdn.worldvectorlogo.com/logos/loreal-1.svg' },
-    { en: 'Nivea', ar: 'نيفيا', logo: 'https://cdn.worldvectorlogo.com/logos/nivea-1.svg' }
+    { en: 'Nivea', ar: 'نيفيا', logo: 'https://cdn.worldvectorlogo.com/logos/nivea-1.svg' },
+    { en: 'Chanel', ar: 'شانيل', logo: 'https://cdn.worldvectorlogo.com/logos/chanel-1.svg' },
+    { en: 'Dior', ar: 'ديور', logo: 'https://cdn.worldvectorlogo.com/logos/dior-1.svg' },
+    { en: 'Maybelline', ar: 'ميبيلين', logo: 'https://cdn.worldvectorlogo.com/logos/maybelline-1.svg' }
   ]
 };
 
 function getCategoryBrands(cat) {
-  return FIXED_BRANDS[cat] || FIXED_BRANDS.fashion || [];
+  var key = resolveSubcatKey(cat);
+  var map = {
+    electronics: FIXED_BRANDS.electronics,
+    fashion: FIXED_BRANDS.fashion,
+    clothing: FIXED_BRANDS.accessories,
+    shoes_bags: FIXED_BRANDS.shoes,
+    beauty: FIXED_BRANDS.beauty,
+    kids_sports: FIXED_BRANDS.kids,
+    home: FIXED_BRANDS.home,
+    supermarket: FIXED_BRANDS.supermarket
+  };
+  return map[key] || [];
 }
 
 function renderBrands() {
@@ -1451,16 +1482,19 @@ function chzSnap(docs) {
 async function fetchOrdersSnap() {
   var cat = state.cat, seen = {}, docs = [], err = null;
   function add(s) { s.forEach(function(d) { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }); }
-  try { add(await db.collection('orders').orderBy('categoryStatus.' + cat).limit(300).get()); } catch (e) { err = e; console.warn('[orders] by category:', e.message); }
-  try { add(await db.collection('orders').orderBy('createdAt', 'desc').limit(100).get()); } catch (e) { err = err || e; console.warn('[orders] recent:', e.message); }
+  var alts = catGroup(cat);
+  for (var i = 0; i < alts.length; i++) {
+    try { add(await db.collection('orders').orderBy('categoryStatus.' + alts[i]).limit(200).get()); } catch (e) { err = err || e; console.warn('[orders] by category:', alts[i], e.message); }
+  }
+  try { add(await db.collection('orders').orderBy('createdAt', 'desc').limit(200).get()); } catch (e) { err = err || e; console.warn('[orders] recent:', e.message); }
   if (!docs.length && err) chzFail('الطلبات', err);
   return chzSnap(docs);
 }
 async function fetchProductsSnap(cat) {
   var seen = {}, docs = [], err = null;
   function add(s) { s.forEach(function(d) { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }); }
-  try { add(await db.collection('products').where('category', '==', cat).limit(200).get()); } catch (e) { err = e; console.warn('[products] category:', e.message); }
-  try { add(await db.collection('products').where('categories', 'array-contains', cat).limit(200).get()); } catch (e) { err = err || e; console.warn('[products] categories:', e.message); }
+  // نقرأ المنتجات ثم نفلترها حسب مجموعة القسم (يدعم المفاتيح القديمة kids/sports/tools)
+  try { add(await db.collection('products').limit(500).get()); } catch (e) { err = e; console.warn('[products] all:', e.message); }
   if (!docs.length && err) chzFail('المنتجات', err);
   return chzSnap(docs);
 }
@@ -1476,8 +1510,8 @@ function startLive() {
       t = setTimeout(fn, 400);
     }, function(e) { console.warn('[live ' + label + ']', e.message); });
   }
-  watch('orders', db.collection('orders').orderBy('categoryStatus.' + cat).limit(300), function() { loadOrders().catch(function(e) { console.warn(e); }); });
-  watch('products', db.collection('products').where('category', '==', cat).limit(200), function() { loadProducts().catch(function(e) { console.warn(e); }); });
+  watch('orders', db.collection('orders').orderBy('createdAt', 'desc').limit(200), function() { loadOrders().catch(function(e) { console.warn(e); }); });
+  watch('products', db.collection('products').limit(500), function() { loadProducts().catch(function(e) { console.warn(e); }); });
   if (state.user) watch('notifs', db.collection('notifications').where('userId', '==', state.user.uid).limit(20), function() { loadNotifications().catch(function(e) { console.warn(e); }); });
 }
 
@@ -1495,22 +1529,25 @@ async function loadOrders() {
       var hasMyCat = false;
 
       // 1) category مفرد
-      if (x.category === cat) hasMyCat = true;
+      if (sameCatGroup(x.category, cat)) hasMyCat = true;
 
-      // 2) categories كائن {fashion: {...}}
+      // 2) categories كائن {kids: {...}}
       if (x.categories && typeof x.categories === 'object' && !Array.isArray(x.categories)) {
-        if (x.categories[cat]) hasMyCat = true;
-        // 3) مفتاح يحتوي على cat (مثل fashion_men)
-        if (!hasMyCat) {
-          for (var key in x.categories) {
-            if (key.indexOf(cat) !== -1) { hasMyCat = true; break; }
-          }
+        for (var key in x.categories) {
+          if (sameCatGroup(key, cat)) { hasMyCat = true; break; }
         }
       }
 
-      // 4) categories مصفوفة ['fashion', ...]
-      if (!hasMyCat && Array.isArray(x.categories) && x.categories.indexOf(cat) !== -1) {
+      // 4) categories مصفوفة ['kids', ...]
+      if (!hasMyCat && Array.isArray(x.categories) && x.categories.some(function(c){ return sameCatGroup(c, cat); })) {
         hasMyCat = true;
+      }
+
+      // 5) categoryStatus (مفاتيح حالة القسم)
+      if (!hasMyCat && x.categoryStatus && typeof x.categoryStatus === 'object') {
+        for (var sk in x.categoryStatus) {
+          if (sameCatGroup(sk, cat)) { hasMyCat = true; break; }
+        }
       }
 
       if (hasMyCat) { orders.push(x); matched++; }
@@ -1553,9 +1590,11 @@ async function loadProducts() {
       chzNormalizeProduct(x);
       var hasMyCat = false;
 
-      if (x.category === cat) hasMyCat = true;
-      if (Array.isArray(x.categories) && x.categories.indexOf(cat) !== -1) hasMyCat = true;
-      if (x.categories && typeof x.categories === 'object' && !Array.isArray(x.categories) && x.categories[cat]) hasMyCat = true;
+      if (sameCatGroup(x.category, cat)) hasMyCat = true;
+      if (Array.isArray(x.categories) && x.categories.some(function(c){ return sameCatGroup(c, cat); })) hasMyCat = true;
+      if (x.categories && typeof x.categories === 'object' && !Array.isArray(x.categories)) {
+        for (var ck in x.categories) { if (sameCatGroup(ck, cat)) { hasMyCat = true; break; } }
+      }
 
       if (hasMyCat) products.push(x);
     });
@@ -1653,9 +1692,9 @@ async function initPanel(user, cat) {
 
   var catNameEl = document.getElementById('catName');
   if (catNameEl) {
-    var labels = { fashion:'أزياء', shoes:'أحذية', perfume:'عطور', electronics:'إلكترونيات', accessories:'إكسسوارات', kids:'أطفال', supermarket:'سوبر ماركت', home:'منزل', beauty:'جمال' };
-    catNameEl.textContent = labels[cat] || cat;
+    catNameEl.textContent = catDisplayName(cat);
   }
+  applyCategoryUI();
 
   // 1) suppliers + rates (سريع) → 20%
   try {
@@ -1720,11 +1759,11 @@ async function saveProductToFirestore(product) {
       // تعديل منتج موجود
       var chzRef = db.collection('products').doc(product.id);
       var chzSnap = await chzRef.get();
-      if (chzSnap.exists) { await chzRef.update(product); } else { product.category = state.cat; await chzRef.set(product); }
+      if (chzSnap.exists) { await chzRef.update(product); } else { product.category = resolveSubcatKey(state.cat); await chzRef.set(product); }
       return product.id;
     } else {
       // إضافة منتج جديد: نولّد ID فريداً ونضعه داخل الكائن قبل الحفظ
-      product.category = state.cat;
+      product.category = resolveSubcatKey(state.cat);
       var newId = db.collection('products').doc().id;
       product.id = newId;
       await db.collection('products').doc(newId).set(product);
@@ -1782,9 +1821,23 @@ function switchTab(name){
     if(t.dataset.tab) t.classList.toggle('active', t.dataset.tab === name);
   });
   if(name === 'notifications') renderNotifications();
-  if(name === 'add') { renderColors(); renderColorPresets(); renderAddons(); renderRecentProducts(); }
+  if(name === 'add') { applyCategoryUI(); renderColors(); renderColorPresets(); renderAddons(); renderRecentProducts(); }
   closeSidebar();
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══ إظهار قسم الموظف في الواجهة (قفل القسم) ═══
+function applyCategoryUI(){
+  var name = catDisplayName(state.cat);
+  var badge = document.getElementById('catName');
+  if (badge && state.cat) badge.textContent = name;
+  var lock = document.getElementById('catLockName');
+  if (lock) lock.textContent = name || 'غير محدد';
+  var sub = document.getElementById('pf-subcat');
+  if (sub) {
+    var opt0 = sub.querySelector('option[value=""]');
+    if (opt0) opt0.textContent = '— بدون قسم فرعي —';
+  }
 }
 
 function updateStats(){
@@ -2897,14 +2950,14 @@ function fillSuppliers(){
   var filtered = state.suppliers.filter(function(s) {
     if (!cat) return true;
 
-    // 1) categories مصفوفة
+    // 1) categories مصفوفة — مع دعم مفاتيح الأقسام القديمة
     if (Array.isArray(s.categories) && s.categories.length > 0) {
-      return s.categories.indexOf(cat) !== -1;
+      return s.categories.some(function(c) { return sameCatGroup(c, cat); });
     }
 
     // 2) category أو cat (string)
     if (s.category || s.cat) {
-      return (s.category === cat) || (s.cat === cat);
+      return sameCatGroup(s.category, cat) || sameCatGroup(s.cat, cat);
     }
 
     // 3) لا معلومة قسم → نعرضه (توافق مع القديم)
@@ -3278,6 +3331,7 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
   const stock = parseInt(document.getElementById('pf-stock').value);
 
   if(!name){ showToast('⚠️ الاسم مطلوب', 'error'); return; }
+  if(!state.cat){ showToast('⚠️ لم يتم تعيين قسم لحسابك — تواصل مع الإدارة', 'error'); return; }
   if(!supplier){ showToast('⚠️ المورد مطلوب', 'error'); return; }
   if(isNaN(price) || price < 0){ showToast('⚠️ السعر مطلوب', 'error'); return; }
   if(isNaN(stock) || stock < 0){ showToast('⚠️ المخزون مطلوب', 'error'); return; }
@@ -3342,8 +3396,9 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
     createdAt: new Date().toISOString()
   };
 
-  product.category = state.cat;
-  product.categories = [state.cat];
+  var _canonCat = resolveSubcatKey(state.cat);
+  product.category = _canonCat;
+  product.categories = [_canonCat];
   var _subSel = document.getElementById('pf-subcat');
   product.subcat = (_subSel && _subSel.value) ? _subSel.value : null;
   product.subcats = product.subcat ? [product.subcat] : [];
@@ -3429,8 +3484,65 @@ var CAT_ALIASES = {
   shoes: 'shoes_bags',
   perfume: 'beauty',
   accessories: 'clothing',
-  kids: 'kids_sports'
+  kids: 'kids_sports',
+  clothes: 'clothing',
+  sports: 'kids_sports',
+  games: 'kids_sports',
+  toys: 'kids_sports',
+  tools: 'home',
+  furniture: 'home',
+  food: 'supermarket',
+  groceries: 'supermarket',
+  school: 'supermarket',
+  cosmetics: 'beauty'
 };
+
+// أسماء الأقسام المعروضة
+var CAT_NAMES = {
+  electronics: 'إلكترونيات والهواتف',
+  fashion: 'الأزياء والموضة',
+  clothing: 'الملابس والإكسسوارات',
+  shoes_bags: 'أحذية والشنط',
+  beauty: 'جمال وعطور',
+  kids_sports: 'أطفال ورياضية',
+  home: 'منزل وأثاث',
+  supermarket: 'السوبر ماركت'
+};
+
+// مفاتيح البيانات القديمة التي تنتمي لنفس القسم
+var CAT_GROUPS = {
+  electronics: ['electronics'],
+  fashion: ['fashion'],
+  clothing: ['clothing', 'clothes'],
+  shoes_bags: ['shoes_bags', 'shoes'],
+  beauty: ['beauty', 'perfume', 'cosmetics'],
+  kids_sports: ['kids_sports', 'kids', 'sports', 'games', 'toys'],
+  home: ['home', 'tools', 'furniture'],
+  supermarket: ['supermarket', 'food', 'groceries', 'school']
+};
+
+function catGroup(cat) {
+  if (!cat) return [];
+  var key = resolveSubcatKey(cat);
+  return (CAT_GROUPS[key] || [cat]).slice();
+}
+
+// هل ينتميان لنفس القسم؟ (مع المرادفات)
+function sameCat(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return resolveSubcatKey(a) === resolveSubcatKey(b);
+}
+
+function sameCatGroup(a, b) {
+  var key = resolveSubcatKey(b);
+  return catGroup(a).indexOf(key) !== -1 || resolveSubcatKey(a) === key;
+}
+
+function catDisplayName(cat) {
+  if (!cat) return '';
+  return CAT_NAMES[resolveSubcatKey(cat)] || cat;
+}
 
 function resolveSubcatKey(cat) {
   if (!cat) return cat;

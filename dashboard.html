@@ -546,6 +546,11 @@ function showOrderDetail(orderId){
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 function renderTeam(){
+  var CHZ_CAT_NAMES = {
+    electronics:'إلكترونيات والهواتف', fashion:'الأزياء والموضة', clothing:'الملابس والإكسسوارات',
+    shoes_bags:'أحذية والشنط', beauty:'جمال وعطور', kids_sports:'أطفال ورياضية',
+    home:'منزل وأثاث', supermarket:'السوبر ماركت', kids:'أطفال', sports:'رياضية', tools:'أدوات'
+  };
   var groups = {};
   state.users.forEach(function(u){
     var role = u.role || 'customer';
@@ -576,7 +581,7 @@ function renderTeam(){
     var members = list.map(function(u){
       var name = u.name || u.email || '—';
       var initial = (name || '?').charAt(0).toUpperCase();
-      var cat = u.assignedCategory ? '<span class="vteam-cat">' + esc(u.assignedCategory) + '</span>' : '';
+      var cat = u.assignedCategory ? '<span class="vteam-cat">' + esc(CHZ_CAT_NAMES[u.assignedCategory] || u.assignedCategory) + '</span>' : '';
       var isSelf = u.id === state.user.uid;
       var actions = isSelf 
         ? '<span style="font-size:10px;color:#a78bfa;margin-left:6px;padding:4px 8px;background:rgba(168,85,247,0.15);border-radius:6px">أنت</span>'
@@ -648,6 +653,7 @@ function showEmployeeForm(existing){
     + '<option value="">— لا يوجد —</option>'
     + catOpts.map(function(c){ return '<option value="' + c + '" ' + (u.assignedCategory === c ? 'selected' : '') + '>' + catLabels[c] + '</option>'; }).join('')
     + '</select>'
+    + '<div style="font-size:11px;color:#94a3b8;margin:-6px 0 14px;line-height:1.6;">عند تعيين قسم لمدير القسم، تُفتح له لوحة قسمه فقط: منتجاته وطلباته، ونموذج إضافة منتج بماركات وموردي وأقسام فرعية خاصة بهذا القسم.</div>'
     + '<label style="' + lS + '">الهاتف</label>'
     + '<input id="ef-phone" type="tel" value="' + esc(u.phone||'') + '" placeholder="77xxxxxxx" style="' + iS + 'margin-bottom:16px">'
     + '<button id="ef-save" style="width:100%;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;padding:14px;border-radius:12px;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer;border:none">💾 ' + (isEdit ? 'حفظ التعديلات' : 'إضافة الموظف') + '</button>'
@@ -663,7 +669,8 @@ function showEmployeeForm(existing){
     var phone = document.getElementById('ef-phone').value.trim();
     
     if (!name) { toast('⚠️ الاسم مطلوب', 'error'); return; }
-    
+    if (role === 'cat_manager' && !cat) { toast('⚠️ اختر القسم لمدير القسم', 'error'); return; }
+
     if (isEdit && u.id === state.user.uid && role !== 'super_admin') {
       if (!confirm('⚠️ تغيير دورك من سوبر أدمن سيُخرجك من اللوحة. متابعة؟')) {
         return;
