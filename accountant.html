@@ -154,6 +154,13 @@ try { firebase.initializeApp(window.FIREBASE_CONFIG); auth = firebase.auth(); db
 function toast(m, t){ var el=document.getElementById('toast'); el.textContent=m; el.className='acc-toast '+(t||''); el.classList.add('show'); setTimeout(function(){el.classList.remove('show');},3000); }
 function showError(title, msg){ document.getElementById('loading').style.display='none'; document.getElementById('main').style.display='none'; document.getElementById('error').style.display='flex'; document.getElementById('err-title').textContent=title; document.getElementById('err-msg').textContent=msg; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function jsArg(v){
+  return "'" + String(v==null?'':v)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n') + "'";
+}
 function fmt(n){ return Math.round(Number(n)||0).toLocaleString('ar-EG'); }
 function fmtDate(ts){ try { var d = ts && ts.toDate ? ts.toDate() : new Date(ts); return d.toLocaleDateString('ar-YE',{month:'short',day:'numeric'}); } catch(e){ return '—'; } }
 
@@ -312,7 +319,7 @@ function renderOrders(){
   return '<input class="acc-search" id="order-search" placeholder="🔍 ابحث بالاسم أو الهاتف أو رقم الطلب" oninput="filterOrders(this.value)">'
     + '<div id="orders-list">'
     + s.filtered.map(function(o){
-        return '<div class="acc-card" data-search="'+esc(o.customerName||'')+' '+esc(o.phone||'')+' '+esc(o.id)+'" onclick="showOrderDetails('+JSON.stringify(o.id)+')" style="cursor:pointer">'
+        return '<div class="acc-card" data-search="'+esc(o.customerName||'')+' '+esc(o.phone||'')+' '+esc(o.id)+'" onclick="showOrderDetails('+jsArg(o.id)+')" style="cursor:pointer">'
           + '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">#'+esc(String(o.id||'').slice(-6))+' — '+esc(o.customerName||'عميل')+'</div><div class="acc-tx-s">📞 '+esc(o.phone||'—')+' · '+esc(fmtDate(o.createdAt))+'</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#f59e0b">'+(Number(o.total)||0).toFixed(0)+' ر</div><span class="acc-badge '+esc(o.status||'')+'">'+esc(o.status||'')+'</span></div></div>'
           + '</div>';
       }).join('')
@@ -349,13 +356,13 @@ function renderReceipts(){
     var actionsHtml = '';
     if(r.status === 'pending_review'){
       actionsHtml = '<div style="display:flex;gap:6px;margin-top:10px">' +
-        '<button class="acc-btn" style="flex:1;padding:9px;font-size:12px;background:linear-gradient(135deg,#22c55e,#16a34a)" onclick="event.stopPropagation();confirmReceipt('+JSON.stringify(r.id)+')">✅ تأكيد واستلام</button>' +
-        '<button class="acc-btn-sec" style="flex:0 0 auto;padding:9px 12px;font-size:12px;background:rgba(239,68,68,0.15);color:#f87171;border-color:rgba(239,68,68,0.3)" onclick="event.stopPropagation();disputeReceipt('+JSON.stringify(r.id)+')">❌</button>' +
-        '<button class="acc-btn-sec" style="flex:0 0 auto;padding:9px 12px;font-size:12px" onclick="event.stopPropagation();downloadReceiptPDF('+JSON.stringify(r.id)+')">📄</button>' +
+        '<button class="acc-btn" style="flex:1;padding:9px;font-size:12px;background:linear-gradient(135deg,#22c55e,#16a34a)" onclick="event.stopPropagation();confirmReceipt('+jsArg(r.id)+')">✅ تأكيد واستلام</button>' +
+        '<button class="acc-btn-sec" style="flex:0 0 auto;padding:9px 12px;font-size:12px;background:rgba(239,68,68,0.15);color:#f87171;border-color:rgba(239,68,68,0.3)" onclick="event.stopPropagation();disputeReceipt('+jsArg(r.id)+')">❌</button>' +
+        '<button class="acc-btn-sec" style="flex:0 0 auto;padding:9px 12px;font-size:12px" onclick="event.stopPropagation();downloadReceiptPDF('+jsArg(r.id)+')">📄</button>' +
         '</div>';
     } else {
       actionsHtml = '<div style="display:flex;gap:6px;margin-top:10px">' +
-        '<button class="acc-btn-sec" style="flex:1;padding:9px;font-size:12px" onclick="event.stopPropagation();downloadReceiptPDF('+JSON.stringify(r.id)+')">📄 عرض السند PDF</button>' +
+        '<button class="acc-btn-sec" style="flex:1;padding:9px;font-size:12px" onclick="event.stopPropagation();downloadReceiptPDF('+jsArg(r.id)+')">📄 عرض السند PDF</button>' +
         '</div>';
     }
 
