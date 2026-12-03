@@ -303,7 +303,8 @@ async function loadAll(){
     db.collection('users').get(),
     db.collection('bookings').get(),
     db.collection('listings').get(),
-    db.collection('payments').get()
+    db.collection('payments').get(),
+    db.collection('transactions').orderBy('createdAt','desc').limit(500).get()
   ];
   
   var results = await Promise.allSettled(queries);
@@ -330,6 +331,7 @@ async function loadAll(){
   state.bookings = mapDocs(safeGet(3, {docs:[]}));
   state.listings = mapDocs(safeGet(4, {docs:[]}));
   state.payments = mapDocs(safeGet(5, {docs:[]}));
+  state.transactions = mapDocs(safeGet(6, {docs:[]}));
   
   // فحص إضافي: هل أي استعلام فشل؟
   var failed = results.filter(function(r){ return r.status === 'rejected'; }).length;
@@ -1333,6 +1335,80 @@ function renderAccountant(){
   html +=   '<button onclick="accountantViewTransactions()" style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.3);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;text-align:right"><div style="font-size:22px;margin-bottom:4px">💸</div><div style="font-size:13px;font-weight:800">المعاملات</div><div style="font-size:11px;color:#a78bfa">عرض/اعتماد/رفض</div></button>';
   html +=   '<button onclick="accountantAddTransaction()" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;text-align:right;box-shadow:0 8px 24px rgba(168,85,247,0.35)"><div style="font-size:22px;margin-bottom:4px">➕</div><div style="font-size:13px;font-weight:800">معاملة جديدة</div><div style="font-size:11px;opacity:0.85">تقدمة/خصم/دفعة/مصروف</div></button>';
   html += '</div>';
+  // Supplier debts from delivered orders
+  var supplierDebts = (function(){
+    var map = {}; var nowMs = Date.now(); var threeDays = 3*24*60*60*1000;
+    var deliveredOrders = (state.orders||[]).filter(function(o){
+      var st=(o.status||'').toLowerCase();
+      return st==='delivered' || st==='completed';
+    });
+    // find already documented supplier debt tx keys
+    var documented = {};
+    (state.transactions||[]).forEach(function(t){
+      if((t.type==='supplier_due' || t.type==='supplier_debt') && t.status!=='rejected'){
+        var k=(t.supplierId||t.userId||'')+'|'+(t.orderRef||t.orderId||'');
+        documented[k]=true;
+        if(Array.isArray(t.orderIds)) t.orderIds.forEach(function(oid){ documented[(t.supplierId||t.userId||'')+'|'+oid]=true; });
+      }
+    });
+    deliveredOrders.forEach(function(o){
+      var dAt = o.deliveredAt || o.fulfilledAt || o.completedAt || o.updatedAt || o.createdAt;
+      var dMs = dAt && dAt.toDate ? dAt.toDate().getTime() : (dAt ? new Date(dAt).getTime() : 0);
+      var ageMs = dMs ? (nowMs - dMs) : threeDays; // if unknown, treat as due
+      var dueReady = ageMs >= threeDays;
+      var daysLeft = dueReady ? 0 : Math.ceil((threeDays - ageMs)/86400000);
+      var items = Array.isArray(o.items)?o.items:[];
+      items.forEach(function(it){
+        var prod = (state.products||[]).find(function(p){return p.id===it.productId || p.id===it.id;});
+        var sid = (it.supplierId||it.supplier||(prod&&prod.supplierId)||(prod&&prod.supplier)||'').toString();
+        var sname = (it.supplierName||(prod&&prod.supplierName)||sid||'مورد غير معروف').toString();
+        var sphone = (it.supplierPhone||(prod&&prod.supplierPhone)||'').toString();
+        var qty = Number(it.qty||it.quantity||1)||1;
+        var cost = Number(it.costPrice||it.cost||it.purchasePrice||(prod&&prod.costPrice)||(prod&&prod.cost)||0);
+        var lineTotal = cost * qty;
+        if(!sid && !sname) return;
+        var key = sid || sname;
+        if(!map[key]) map[key]={supplierId:sid,supplierName:sname,supplierPhone:sphone,total:0,readyTotal:0,waitingTotal:0,orders:{},items:0,readyItems:0,waitingItems:0};
+        map[key].total += lineTotal;
+        map[key].items += 1;
+        map[key].orders[o.id] = {id:o.id, dueReady:dueReady, daysLeft:daysLeft, dMs:dMs};
+        if(dueReady){ map[key].readyTotal += lineTotal; map[key].readyItems += 1; }
+        else { map[key].waitingTotal += lineTotal; map[key].waitingItems += 1; }
+        var dk = (sid||sname)+'|'+o.id;
+        if(documented[dk]) map[key].documented = true;
+      });
+    });
+    return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return b.readyTotal - a.readyTotal || b.total - a.total; });
+  })();
+  window.__supplierDebts = supplierDebts;
+
+  var supDebtRows = supplierDebts.length ? supplierDebts.slice(0,8).map(function(d){
+    var orderIds = Object.keys(d.orders);
+    var minDays = 0; orderIds.forEach(function(oid){ var o=d.orders[oid]; if(!o.dueReady) minDays = Math.max(minDays, o.daysLeft||0); });
+    var statusHtml = d.documented
+      ? '<span style="color:#22c55e;font-weight:800;font-size:10px">موثّق</span>'
+      : (d.readyTotal>0 ? '<span style="color:#f59e0b;font-weight:800;font-size:10px">مستحق للتوثيق</span>' : '<span style="color:#a78bfa;font-weight:800;font-size:10px">انتظار '+minDays+' يوم</span>');
+    var btns = '';
+    if(!d.documented && d.readyTotal>0){
+      btns = '<div style="display:flex;gap:6px;margin-top:8px"><button onclick="window.__documentSupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')" style="flex:1;background:#22c55e;color:#fff;border:none;padding:7px;border-radius:8px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer">توثيق الدين</button><button onclick="window.__paySupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:7px;border-radius:8px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer">تسجيل دفع</button></div>';
+    } else if(d.documented){
+      btns = '<div style="display:flex;gap:6px;margin-top:8px"><button onclick="window.__paySupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')" style="flex:1;background:#7c3aed;color:#fff;border:none;padding:7px;border-radius:8px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer">تسجيل دفع</button></div>';
+    } else {
+      btns = '<div style="margin-top:8px;font-size:10px;color:#a78bfa">يُوثّق تلقائياً للاستحقاق بعد 3 أيام من التسليم</div>';
+    }
+    return '<div style="padding:10px 0;border-bottom:1px solid rgba(155,77,255,0.08)">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;color:#fff">🏭 '+esc(d.supplierName)+'</div><div style="font-size:10px;color:#a78bfa">'+orderIds.length+' طلب مسلّم · '+d.items+' بند</div></div><div style="text-align:left"><div style="font-weight:900;color:#fff;font-size:13px">'+fmt(d.total)+' ر.ي</div>'+statusHtml+'</div></div>'
+      + '<div style="display:flex;gap:10px;margin-top:6px;font-size:10px;color:#c4b5fd"><span style="color:#f59e0b">مستحق الآن: '+fmt(d.readyTotal)+'</span><span>بانتظار 3 أيام: '+fmt(d.waitingTotal)+'</span></div>'
+      + btns
+      + '</div>';
+  }).join('') : '<div style="color:#a78bfa;font-size:12px;padding:8px 0">لا توجد ديون موردين من الطلبات المسلمة</div>';
+
+  html += '<div class="vst">🏭 ديون الموردين (بعد التسليم)</div>';
+  html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:16px;padding:14px;margin-bottom:14px">';
+  html += '<div style="font-size:11px;color:#a78bfa;margin-bottom:10px;line-height:1.6">يُحتسب الدين من الطلبات المسلّمة/المكتملة حسب سعر التكلفة. يصبح مستحقاً للتوثيق بعد 3 أيام من التسليم.</div>';
+  html += supDebtRows;
+  html += '</div>';
+
   html += '<div class="vst">🕐 آخر المعاملات</div>';
   html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:16px;padding:14px;margin-bottom:14px">' + txRows + '</div>';
   html += '<div class="vst">🧾 آخر الطلبات المكتملة</div>';
@@ -1350,6 +1426,65 @@ function renderAccountant(){
 }
 
 window.__accSetPeriod = function(p){ window.__accPeriod = p; renderTab('accountant'); };
+
+window.__documentSupplierDebt = async function(supplierKey){
+  var list = window.__supplierDebts || [];
+  var d = list.find(function(x){ return (x.supplierId||x.supplierName)===supplierKey; });
+  if(!d){ toast('لم يتم العثور على المورد','error'); return; }
+  if(!(d.readyTotal>0)){ toast('لا يوجد مبلغ مستحق للتوثيق بعد (انتظر 3 أيام من التسليم)','error'); return; }
+  if(!confirm('توثيق دين للمورد '+d.supplierName+' بمبلغ '+Math.round(d.readyTotal)+' ر.ي؟')) return;
+  try{
+    var orderIds = Object.keys(d.orders).filter(function(oid){ return d.orders[oid].dueReady; });
+    await db.collection('transactions').add({
+      type:'supplier_due',
+      userId: d.supplierId || '',
+      userName: d.supplierName || 'مورد',
+      userRole: 'supplier',
+      supplierId: d.supplierId || '',
+      supplierName: d.supplierName || '',
+      amount: Math.round(d.readyTotal),
+      reason: 'دين مورد مستحق بعد التسليم (3 أيام) - طلبات: ' + orderIds.slice(0,10).join(', '),
+      orderIds: orderIds,
+      status: 'approved',
+      approvedBy: state.user.uid,
+      approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast('✅ تم توثيق دين المورد','success');
+    await loadAll();
+    renderTab('accountant');
+  }catch(e){ toast('❌ '+e.message,'error'); }
+};
+
+window.__paySupplierDebt = async function(supplierKey){
+  var list = window.__supplierDebts || [];
+  var d = list.find(function(x){ return (x.supplierId||x.supplierName)===supplierKey; });
+  if(!d){ toast('لم يتم العثور على المورد','error'); return; }
+  var amount = prompt('مبلغ الدفع للمورد '+d.supplierName+' (ر.ي):', String(Math.round(d.readyTotal||d.total||0)));
+  if(amount===null) return;
+  amount = Number(amount)||0;
+  if(amount<=0){ toast('أدخل مبلغاً صحيحاً','error'); return; }
+  if(!confirm('تسجيل دفع '+Math.round(amount)+' ر.ي للمورد '+d.supplierName+'؟')) return;
+  try{
+    await db.collection('transactions').add({
+      type:'paid',
+      userId: d.supplierId || '',
+      userName: d.supplierName || 'مورد',
+      userRole: 'supplier',
+      supplierId: d.supplierId || '',
+      supplierName: d.supplierName || '',
+      amount: Math.round(amount),
+      reason: 'دفعة لمورد عن طلبات مسلّمة',
+      status: 'approved',
+      approvedBy: state.user.uid,
+      approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast('✅ تم تسجيل دفع المورد','success');
+    await loadAll();
+    renderTab('accountant');
+  }catch(e){ toast('❌ '+e.message,'error'); }
+};
 
 // ═══ VIEW: قائمة المعاملات ═══
 window.accountantViewTransactions = async function(){
