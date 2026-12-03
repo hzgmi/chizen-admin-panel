@@ -3170,9 +3170,12 @@ async function showSupplierManager(){
   var known = {};
   SUPPLIER_CATS.forEach(function(c){ known[c.key] = 1; });
 
-  var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px">'
+  var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap">'
     + '<div style="font-size:14px;font-weight:900;color:#fff">🏭 الموردين (' + list.length + ')</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    + '<button data-sautolink="1" style="background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.35);color:#4ade80;padding:10px 12px;border-radius:12px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">🔗 ربط تلقائي للمنتجات</button>'
     + '<button data-sadd="1" style="background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;border:none;padding:10px 16px;border-radius:12px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">➕ إضافة مورد</button>'
+    + '</div>'
     + '</div>';
 
   SUPPLIER_CATS.forEach(function(cat){
@@ -3202,6 +3205,9 @@ async function showSupplierManager(){
 
   showModal('🏭 إدارة الموردين', html);
 
+  document.querySelectorAll('[data-sautolink]').forEach(function(b){
+    b.onclick = function(e){ e.stopPropagation(); window.__autoLinkSupplierProducts(); };
+  });
   document.querySelectorAll('[data-sadd]').forEach(function(b){
     b.onclick = function(e){ e.stopPropagation(); showSupplierForm(null); };
   });
@@ -3216,6 +3222,38 @@ async function showSupplierManager(){
   });
 }
 
+
+window.__autoLinkSupplierProducts = async function(){
+  var suppliers = window.__v279State && window.__v279State.suppliers ? window.__v279State.suppliers : [];
+  var products = state.products || [];
+  if(!suppliers.length){ toast('لا يوجد موردون','error'); return; }
+  if(!products.length){ toast('لا توجد منتجات','error'); return; }
+  if(!confirm('سيتم ربط المنتجات بالموردين تلقائياً حسب supplierId/الاسم/الهاتف. متابعة؟')) return;
+  var updated = 0, skipped = 0, failed = 0;
+  for(var i=0;i<products.length;i++){
+    var p = products[i];
+    var psid = (p.supplierId||p.supplier||'').toString().trim();
+    var pname = (p.supplierName||'').toString().trim().toLowerCase();
+    var pphone = (p.supplierPhone||'').toString().trim();
+    var match = suppliers.find(function(s){
+      var sid=(s.id||s._docId||'').toString().trim();
+      var sname=(s.name||'').toString().trim().toLowerCase();
+      var sphone=(s.phone||'').toString().trim();
+      return (psid && sid && psid===sid) || (pphone && sphone && pphone===sphone) || (pname && sname && pname===sname);
+    });
+    if(!match){ skipped++; continue; }
+    var sid = match.id || match._docId || match.phone || match.name;
+    var need = (p.supplierId!==sid || p.supplier!==sid || p.supplierName!==match.name || p.supplierPhone!==match.phone);
+    if(!need){ skipped++; continue; }
+    try{
+      await db.collection('products').doc(p.id).update({ supplier:sid, supplierId:sid, supplierName:match.name||null, supplierPhone:match.phone||null });
+      p.supplier=sid; p.supplierId=sid; p.supplierName=match.name||null; p.supplierPhone=match.phone||null;
+      updated++;
+    }catch(e){ failed++; }
+  }
+  toast('✅ تم ربط '+updated+' منتج' + (failed?('، فشل '+failed):'') + (skipped?('، بدون تغيير '+skipped):''), failed?'error':'success');
+  await showSupplierManager();
+};
 
 window.showSupplierProducts = async function(idx){
   var list = window.__v279State && window.__v279State.suppliers ? window.__v279State.suppliers : [];
