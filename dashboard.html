@@ -2260,39 +2260,7 @@ async function showIdVerification(){
     });
   } catch(e) { console.error('load users failed', e); }
 
-  // ★ توثيق تلقائي للسجلات النظيفة (صورة أمامية + اسم + بريد + غير محظور)
-  function isClean(u){ return !!(u.idFrontUrl && u.name && u.email && !u.codBlocked); }
-  var autoCount = 0;
-  if (!window.__idAutoBusy) {
-    var cleanList = all.filter(isClean);
-    if (cleanList.length) {
-      window.__idAutoBusy = true;
-      for (var ci = 0; ci < cleanList.length; ci++) {
-        var cu = cleanList[ci];
-        try {
-          await db.collection('users').doc(cu.uid).update({
-            idVerified: true,
-            idStatus: 'verified',
-            idVerifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            idVerifiedBy: (state.user && state.user.uid) || 'auto'
-          });
-          try {
-            await db.collection('notifications').add({
-              userId: cu.uid,
-              title: '✅ تم توثيق حسابك بنجاح',
-              body: 'أصبح بإمكانك استخدام الدفع عند الاستلام للطلبات التي تتجاوز السقف المحدد، وفق شروط الخدمة.',
-              type: 'account', event: 'id_verified', icon: '✅',
-              read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-          } catch(e) {}
-          cu.idVerified = true;
-          autoCount++;
-        } catch(e) { console.warn('auto-verify failed', cu.uid, e.message); }
-      }
-      window.__idAutoBusy = false;
-    }
-  }
-
+  // Auto-verify disabled: manual admin review required for real ID verification.
   var pending = all.filter(function(u){ return u.idVerified !== true; });
   var issuesCount = pending.length;
 
@@ -2311,10 +2279,6 @@ async function showIdVerification(){
   html += '<button onclick="window.__saveCodThreshold()" style="padding:10px 16px;border-radius:10px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;font-weight:900;font-size:12px;cursor:pointer;font-family:inherit;">💾 حفظ</button>';
   html += '</div>';
   html += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;">الطلبات التي تتجاوز هذا الحد تتطلب توثيق هوية (COD).</div>';
-  html += '</div>';
-  html += '<div style="margin-bottom:16px;">';
-  html += '<button onclick="window.__autoVerifyClean()" style="width:100%;padding:12px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:none;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;">🤖 إعادة التوثيق التلقائي</button>';
-  html += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;text-align:center;">يتم تلقائياً عند فتح الصفحة: توثيق السجلات المكتملة (صورة + اسم + بريد). تبقى الحالات الناقصة للمراجعة اليدوية.</div>';
   html += '</div>';
 
   if (!pending.length) {
@@ -2429,38 +2393,6 @@ async function showIdVerification(){
     } catch(e) { toast('❌ ' + e.message, 'error'); }
   };
 }
-
-window.__autoVerifyClean = async function() {
-  if (!confirm('توثيق تلقائي لجميع السجلات النظيفة (front photo + name + email)؟')) return;
-  try {
-    var snap = await db.collection('users').get();
-    var count = 0;
-    var promises = [];
-    snap.forEach(function(d) {
-      var u = d.data();
-      if (u.idFrontUrl && u.idVerified !== true && u.name && u.email && !u.codBlocked) {
-        promises.push(db.collection('users').doc(d.id).update({
-          idVerified: true,
-          idStatus: 'verified',
-          idVerifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          idVerifiedBy: state.user.uid
-        }).then(function() {
-          db.collection('notifications').add({
-            userId: d.id,
-            title: '✅ تم توثيق حسابك بنجاح',
-            body: 'أصبح بإمكانك استخدام الدفع عند الاستلام للطلبات التي تتجاوز السقف المحدد، وفق شروط الخدمة.',
-            type: 'account', event: 'id_verified', icon: '✅',
-            read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).catch(function(){});
-          count++;
-        }).catch(function(e){ console.warn('auto-verify failed', d.id, e.message); }));
-      }
-    });
-    await Promise.all(promises);
-    toast('✅ تم توثيق ' + count + ' حساب تلقائياً', 'success');
-    showIdVerification();
-  } catch(e) { toast('❌ ' + e.message, 'error'); }
-};
 
 function showModal(title, content){
   var overlay = document.createElement('div');
