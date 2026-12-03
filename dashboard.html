@@ -2242,15 +2242,80 @@ window.__configDelete = async function(docName, index){
 
 async function showTransactionsList(){
   try {
-    var snap = await db.collection('transactions').get();
+    var snap = await db.collection('transactions').orderBy('createdAt','desc').get().catch(async function(){
+      var s2 = await db.collection('transactions').get(); return s2;
+    });
     var list = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
-    var html = list.length ? list.map(function(t){
-      return '<div style="padding:10px 0;border-bottom:1px solid rgba(155,77,255,0.1)">'
-        + '<div style="font-size:13px;font-weight:800;color:#fff">' + (t.userName||'') + ' — ' + (t.type||'') + '</div>'
-        + '<div style="font-size:11px;color:#a78bfa">' + (Number(t.amount)||0).toFixed(0) + ' ر · ' + (t.reason||'') + '</div>'
-        + '</div>';
-    }).join('') : '<div class="vempty-txt">لا توجد معاملات</div>';
-    showModal('💳 الديون والتقدمات (' + list.length + ')', html);
+    var fmt = function(n){ return Math.round(Number(n)||0).toLocaleString('ar-EG'); };
+    var labels = {advance:'تقدمة', deduction:'خصم', paid:'دفعة', expense:'مصروف', income:'إيراد'};
+    var colors = {advance:'#f59e0b', deduction:'#ef4444', paid:'#22c55e', expense:'#ec4899', income:'#3b82f6'};
+    var statusLabels = {pending:'معلق', approved:'معتمد', rejected:'مرفوض'};
+
+    var byUser = {};
+    list.forEach(function(t){
+      if(t.status === 'rejected') return;
+      var uid = t.userId || t.supplierId || ('name:' + (t.userName||t.supplierName||'غير معروف'));
+      if(!byUser[uid]) byUser[uid] = { uid:uid, name: t.userName||t.supplierName||'غير معروف', role: t.userRole||'', advance:0, deduction:0, paid:0, expense:0, income:0, count:0 };
+      var bUser = byUser[uid];
+      var aAmt = Number(t.amount)||0;
+      bUser.count++;
+      if(t.type==='advance') bUser.advance += aAmt;
+      else if(t.type==='deduction') bUser.deduction += aAmt;
+      else if(t.type==='paid') bUser.paid += aAmt;
+      else if(t.type==='expense') bUser.expense += aAmt;
+      else if(t.type==='income') bUser.income += aAmt;
+    });
+    var balances = Object.keys(byUser).map(function(k){
+      var b = byUser[k];
+      b.netDebt = (b.advance) - (b.deduction + b.paid);
+      return b;
+    }).sort(function(x,y){ return Math.abs(y.netDebt) - Math.abs(x.netDebt); });
+
+    var totalAdvance=0,totalPaid=0,totalDeduction=0,totalDebt=0;
+    balances.forEach(function(b){ totalAdvance+=b.advance; totalPaid+=b.paid; totalDeduction+=b.deduction; if(b.netDebt>0) totalDebt+=b.netDebt; });
+
+    function statBox(lbl,val,color){
+      return '<div style="background:rgba(155,77,255,0.06);border:1px solid rgba(155,77,255,0.15);border-radius:12px;padding:10px;text-align:center"><div style="font-size:10px;color:#a78bfa;margin-bottom:4px">'+lbl+'</div><div style="font-size:14px;font-weight:900;color:'+color+'">'+val+'</div></div>';
+    }
+
+    var html = '';
+    html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">';
+    html += statBox('📤 التقدمات', fmt(totalAdvance)+' ر', '#f59e0b');
+    html += statBox('✅ المسدد', fmt(totalPaid+totalDeduction)+' ر', '#22c55e');
+    html += statBox('⚠️ صافي مستحق', fmt(totalDebt)+' ر', '#ef4444');
+    html += '</div>';
+
+    html += '<div style="font-size:12px;font-weight:900;color:#c4b5fd;margin:10px 0 8px">أرصدة فعلية حسب الشخص</div>';
+    if(!balances.length){
+      html += '<div class="vempty-txt">لا توجد معاملات</div>';
+    } else {
+      html += '<div style="display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow:auto;margin-bottom:14px">';
+      balances.forEach(function(b){
+        var debtColor = b.netDebt > 0 ? '#f87171' : (b.netDebt < 0 ? '#4ade80' : '#a78bfa');
+        var debtLabel = b.netDebt > 0 ? 'عليه: ' + fmt(b.netDebt) + ' ر' : (b.netDebt < 0 ? 'له: ' + fmt(Math.abs(b.netDebt)) + ' ر' : 'مصفّر');
+        html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:12px;padding:10px">';
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;color:#fff">'+esc(b.name)+'</div><div style="font-size:10px;color:#a78bfa">'+esc(b.role||'—')+' · '+b.count+' معاملة</div></div><div style="font-weight:900;color:'+debtColor+';font-size:12px">'+debtLabel+'</div></div>';
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:10px;color:#c4b5fd"><span>تقدمة '+fmt(b.advance)+'</span><span>خصم '+fmt(b.deduction)+'</span><span>دفعة '+fmt(b.paid)+'</span></div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    html += '<div style="font-size:12px;font-weight:900;color:#c4b5fd;margin:10px 0 8px">سجل المعاملات الفعلي ('+list.length+')</div>';
+    html += '<div style="display:flex;flex-direction:column;gap:6px;max-height:35vh;overflow:auto">';
+    if(!list.length){ html += '<div class="vempty-txt">لا توجد معاملات</div>'; }
+    list.slice(0,100).forEach(function(t){
+      var d = t.createdAt && t.createdAt.toDate ? t.createdAt.toDate().toLocaleDateString('ar-YE',{month:'short',day:'numeric'}) : '—';
+      var st = statusLabels[t.status] || (t.status||'—');
+      var stColor = t.status==='approved'?'#22c55e':(t.status==='rejected'?'#ef4444':'#fbbf24');
+      html += '<div style="padding:8px 0;border-bottom:1px solid rgba(155,77,255,0.1);display:flex;justify-content:space-between;gap:8px;align-items:flex-start">';
+      html += '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:800;color:'+(colors[t.type]||'#fff')+'">'+(labels[t.type]||t.type||'—')+' · '+esc(t.userName||t.supplierName||'—')+'</div><div style="font-size:10px;color:#a78bfa">'+d+' · '+esc(t.reason||'')+'</div></div>';
+      html += '<div style="text-align:left"><div style="font-size:13px;font-weight:900;color:#fff">'+fmt(t.amount)+' ر</div><div style="font-size:10px;color:'+stColor+'">'+st+'</div></div>';
+      html += '</div>';
+    });
+    html += '</div>';
+
+    showModal('💳 الديون والتقدمات — فعلي', html);
   } catch(e){ toast('❌ ' + e.message, 'error'); }
 }
 
