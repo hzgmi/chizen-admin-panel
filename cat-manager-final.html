@@ -1423,10 +1423,10 @@ async function loadRates() {
       var rates = d.rates || {};
       state.exchangeRates = {
         YER: 1,
-        SAR: rates.sarSouth || d.sarSouth || 135,
-        USD: rates.usdSouth || d.usdSouth || 505,
-        SAR_NORTH: rates.sarNorth || d.sarNorth || 500,
-        USD_NORTH: rates.usdNorth || d.usdNorth || 2000
+        SAR: d.sarRate || rates.sarSouth || d.sarSouth || 135,
+        USD: d.usdRate || rates.usdSouth || d.usdSouth || 505,
+        SAR_NORTH: d.sarRate || rates.sarNorth || d.sarNorth || 135,
+        USD_NORTH: d.usdRate || rates.usdNorth || d.usdNorth || 505
       };
       console.log('[RATES] loaded:', state.exchangeRates);
     }
@@ -1444,10 +1444,10 @@ function listenToRates() {
     var rates = d.rates || {};
     var newRates = {
       YER: 1,
-      SAR: rates.sarSouth || d.sarSouth || 135,
-      USD: rates.usdSouth || d.usdSouth || 505,
-      SAR_NORTH: rates.sarNorth || d.sarNorth || 500,
-      USD_NORTH: rates.usdNorth || d.usdNorth || 2000
+      SAR: d.sarRate || rates.sarSouth || d.sarSouth || 135,
+      USD: d.usdRate || rates.usdSouth || d.usdSouth || 505,
+      SAR_NORTH: d.sarRate || rates.sarNorth || d.sarNorth || 135,
+      USD_NORTH: d.usdRate || rates.usdNorth || d.usdNorth || 505
     };
 
     // التحقق: هل تغيرت؟

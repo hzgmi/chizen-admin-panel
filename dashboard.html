@@ -1500,10 +1500,32 @@ document.addEventListener('click', async function(e){
   if (tool === 'settings') return window.__showSettingsFull ? window.__showSettingsFull() : showSettings();
 });
 
+async function __adminGetRates(){
+  try {
+    var doc = await db.collection('config').doc('settings').get();
+    var d = doc.exists ? doc.data() : {};
+    var r = d.rates || {};
+    return {
+      SAR: Number(d.sarRate) || Number(r.sarSouth) || 135,
+      USD: Number(d.usdRate) || Number(r.usdSouth) || 505
+    };
+  } catch(e) { return { SAR: 135, USD: 505 }; }
+}
+function __adminProductYER(p, rates){
+  rates = rates || { SAR: 135, USD: 505 };
+  var c = String((p && (p.currency || p.baseCurrency)) || '').toUpperCase();
+  var cur = c.indexOf('USD') > -1 ? 'USD' : (c.indexOf('SAR') > -1 ? 'SAR' : (c.indexOf('YER') > -1 ? 'YER' : (p && p.priceYER != null ? 'YER' : 'SAR')));
+  var raw = Number(p && (p.basePrice != null ? p.basePrice : p.price)) || 0;
+  if (cur === 'SAR') return raw * rates.SAR;
+  if (cur === 'USD') return raw * rates.USD;
+  return Number(p && p.priceYER != null ? p.priceYER : raw) || 0;
+}
+
 async function showProductsList(){
   try {
     var snap = await db.collection('products').get();
     var products = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+    var rates = await __adminGetRates();
     var pending = products.filter(function(p){ return p.status === 'pending_review'; }).length;
     var header = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px"><div><div style="font-size:13px;color:#a78bfa;font-weight:800">' + products.length + ' منتج</div>' + (pending > 0 ? '<div style="font-size:11px;color:#fbbf24;margin-top:2px">⏳ ' + pending + ' بانتظار المراجعة</div>' : '') + '</div><button onclick="__adminAddProduct()" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap">➕ إضافة منتج</button></div>';
     var html_list = products.length ? products.map(function(p){
@@ -1512,7 +1534,7 @@ async function showProductsList(){
       return '<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(155,77,255,0.1);align-items:center">'
         + '<img src="' + img + '" style="width:52px;height:52px;object-fit:cover;border-radius:8px;background:#333;flex-shrink:0" onerror="this.style.opacity=0.3">'
         + '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name||'—') + '</div>'
-        + '<div style="font-size:10px;color:#a78bfa">' + esc(normName(p.brand)) + ' · ' + esc(p.category||'') + ' · ' + (Number(p.price)||0).toFixed(0) + ' ر</div>'
+        + '<div style="font-size:10px;color:#a78bfa">' + esc(normName(p.brand)) + ' · ' + esc(p.category||'') + ' · ' + Math.round(__adminProductYER(p,rates)).toLocaleString('en') + ' YER</div>'
         + '<div style="font-size:10px;color:' + si.c + ';margin-top:2px;font-weight:700">' + si.i + ' ' + si.l + '</div></div>'
         + '<button onclick="__adminEditProduct(' + jsArg(p.id) + ')" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);padding:8px 10px;border-radius:8px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;flex-shrink:0">✏️</button>'
         + '<button onclick="__adminDeleteProduct(' + jsArg(p.id) + ')" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3);padding:8px 10px;border-radius:8px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;flex-shrink:0">🗑</button>'
@@ -1744,6 +1766,8 @@ function __openProductForm(p){
   var brandVal = p ? normName(p.brand) : '';
   var descVal = p ? (p.description || p.desc || '') : '';
   var priceVal = p && p.price != null ? p.price : '';
+  var currencyVal = p ? String(p.currency || (p.priceYER != null ? 'YER' : 'SAR')).toUpperCase() : 'YER';
+  if (['YER','SAR','USD'].indexOf(currencyVal) === -1) currencyVal = 'YER';
   var oldVal = p && p.oldPrice != null ? p.oldPrice : (p && p.compareAtPrice != null ? p.compareAtPrice : '');
   var costVal = p && p.cost != null ? p.cost : (p && p.costPrice != null ? p.costPrice : '');
   var stockVal = p && p.stock != null ? p.stock : (p && p.flashStock != null ? p.flashStock : '');
@@ -1759,6 +1783,12 @@ function __openProductForm(p){
   html += '<textarea id="apf-desc" placeholder="الوصف" style="width:100%;min-height:60px;padding:11px;border-radius:10px;border:1px solid rgba(155,77,255,0.3);background:rgba(0,0,0,0.3);color:#fff;font-family:inherit;font-size:13px;margin-bottom:12px;box-sizing:border-box;resize:vertical">' + esc(descVal) + '</textarea>';
   
   html += '<div style="font-weight:900;color:#a78bfa;margin-bottom:8px;font-size:12px">💰 التسعير والمخزون</div>';
+  html += '<label style="display:block;font-size:11px;font-weight:700;color:#a78bfa;margin-bottom:4px">💱 عملة سعر المنتج (يُحوّل تلقائياً بسعر الصرف)</label>';
+  html += '<select id="apf-currency" style="width:100%;padding:11px;border-radius:10px;border:1px solid rgba(155,77,255,0.3);background:rgba(0,0,0,0.3);color:#fff;font-family:inherit;font-size:13px;margin-bottom:8px;box-sizing:border-box">';
+  html += '<option value="YER"' + (currencyVal === 'YER' ? ' selected' : '') + '>🇾🇪 ريال يمني (YER) — السعر نهائي</option>';
+  html += '<option value="SAR"' + (currencyVal === 'SAR' ? ' selected' : '') + '>🇸🇦 ريال سعودي (SAR) — يُحوّل بسعر الصرف</option>';
+  html += '<option value="USD"' + (currencyVal === 'USD' ? ' selected' : '') + '>🇺🇸 دولار (USD) — يُحوّل بسعر الصرف</option>';
+  html += '</select>';
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">';
   html += '<input id="apf-price" type="number" placeholder="السعر *" value="' + priceVal + '" style="padding:11px;border-radius:10px;border:1px solid rgba(155,77,255,0.3);background:rgba(0,0,0,0.3);color:#fff;font-family:inherit;font-size:13px">';
   html += '<input id="apf-oldprice" type="number" placeholder="السعر قبل الخصم" value="' + oldVal + '" style="padding:11px;border-radius:10px;border:1px solid rgba(155,77,255,0.3);background:rgba(0,0,0,0.3);color:#fff;font-family:inherit;font-size:13px">';
@@ -1867,7 +1897,7 @@ function __resizeImage(file){
 window.__adminSaveProduct = async function(){
   var name = document.getElementById('apf-name').value.trim();
   var price = Number(document.getElementById('apf-price').value);
-  if(!name || price <= 0){ toast('❌ أدخل الاسم والسعر', 'error'); return; }
+  if(!name || !isFinite(price) || price <= 0){ toast('❌ أدخل الاسم والسعر', 'error'); return; }
   if(!window.__currentProductImages.length){ toast('❌ أضف صورة واحدة على الأقل', 'error'); return; }
   var cat = document.getElementById('apf-category').value;
   var supIdx = document.getElementById('apf-supplier').value;
@@ -1879,6 +1909,11 @@ window.__adminSaveProduct = async function(){
   var cost = Number(document.getElementById('apf-cost').value) || 0;
   var stock = Number(document.getElementById('apf-stock').value) || 0;
   var supId = sup ? (sup.id || sup.phone || sup.name) : null;
+  var currency = (document.getElementById('apf-currency') || {}).value || 'YER';
+  if (['YER','SAR','USD'].indexOf(currency) === -1) currency = 'YER';
+  var rates = await __adminGetRates();
+  var priceYER = currency === 'SAR' ? (price * rates.SAR) : (currency === 'USD' ? (price * rates.USD) : price);
+  var oldPriceYER = oldPrice > 0 ? (currency === 'SAR' ? (oldPrice * rates.SAR) : (currency === 'USD' ? (oldPrice * rates.USD) : oldPrice)) : 0;
   var data = {
     name: name,
     sizes: window.__adminFormSizes,
@@ -1899,10 +1934,15 @@ window.__adminSaveProduct = async function(){
     costPrice: cost,
     stock: stock,
     flashStock: stock,
+    currency: currency,
     category: cat,
     categories: cat ? [cat] : [],
     images: window.__currentProductImages,
     img: window.__currentProductImages[0],
+    priceYER: Math.round(priceYER),
+    priceSAR: currency === 'SAR' ? price : (priceYER / rates.SAR),
+    priceUSD: currency === 'USD' ? price : (priceYER / rates.USD),
+    oldPriceYER: Math.round(oldPriceYER),
     updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     updatedBy: state.user.uid
   };

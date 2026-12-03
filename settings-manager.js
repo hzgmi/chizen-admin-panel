@@ -75,18 +75,15 @@
       html += '</div>';
       
 
-      // ═══ قسم الصرف (جديد) ═══
-      html += '<div style="font-weight:900;color:#3b82f6;margin:16px 0 8px">💱 إعدادات سعر الصرف (شمال/جنوب)</div>';
+      // ═══ قسم الصرف (موحّد — يطبّق على كل المنتجات فوراً) ═══
+      html += '<div style="font-weight:900;color:#3b82f6;margin:16px 0 8px">💱 سعر الصرف (يطبّق على كل المنتجات فوراً)</div>';
       var rates = s.rates || {};
+      var curSar = (s.sarRate != null && Number(s.sarRate) > 0) ? Number(s.sarRate) : (Number(rates.sarSouth) || 413);
+      var curUsd = (s.usdRate != null && Number(s.usdRate) > 0) ? Number(s.usdRate) : (Number(rates.usdSouth) || 1600);
       html += '<div style="background:rgba(59,130,246,0.08);padding:12px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(59,130,246,0.2)">';
-      html += '<div style="font-size:12px;font-weight:800;color:#10b981;margin-bottom:6px">🌍 صرف الجنوب (عدن - حضرموت)</div>';
-      html += field('s-rate-sar-south', 'سعر السعودي (جنوب)', rates.sarSouth || 350, 'number');
-      html += field('s-rate-usd-south', 'سعر الدولار (جنوب)', rates.usdSouth || 1300, 'number');
-      html += '</div>';
-      html += '<div style="background:rgba(245,158,11,0.08);padding:12px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(245,158,11,0.2)">';
-      html += '<div style="font-size:12px;font-weight:800;color:#f59e0b;margin-bottom:6px">🌍 صرف الشمال (صنعاء - تعز)</div>';
-      html += field('s-rate-sar-north', 'سعر السعودي (شمال)', rates.sarNorth || 500, 'number');
-      html += field('s-rate-usd-north', 'سعر الدولار (شمال)', rates.usdNorth || 2000, 'number');
+      html += field('s-rate-sar', 'سعر الريال السعودي (كم YER لكل 1 SAR)', curSar, 'number');
+      html += field('s-rate-usd', 'سعر الدولار (كم YER لكل 1 USD)', curUsd, 'number');
+      html += '<div style="font-size:11px;color:#93c5fd;line-height:1.7;margin-top:4px">مثال: منتج سعره 100 SAR سيصبح 41,300 YER عند صرف 413. أي تغيير هنا يُحدّث أسعار المنتجات في تطبيق العميل لحظياً.</div>';
       html += '</div>';
       html += '<button onclick="window.__saveRates()" style="width:100%;padding:12px;background:#3b82f6;color:#fff;border:none;border-radius:10px;font-weight:900;font-size:14px;cursor:pointer;margin-bottom:10px">💾 حفظ أسعار الصرف</button>';
       
@@ -96,23 +93,25 @@
   
   window.__saveRates = async function(){
     try {
-      var sarSouth = Number(document.getElementById('s-rate-sar-south').value) || 350;
-      var usdSouth = Number(document.getElementById('s-rate-usd-south').value) || 1300;
-      var sarNorth = Number(document.getElementById('s-rate-sar-north').value) || 500;
-      var usdNorth = Number(document.getElementById('s-rate-usd-north').value) || 2000;
+      var sar = Number(document.getElementById('s-rate-sar').value) || 0;
+      var usd = Number(document.getElementById('s-rate-usd').value) || 0;
+      if (sar <= 0 || usd <= 0) { toast('❌ أدخل سعر صرف صحيحاً أكبر من صفر', 'error'); return; }
 
       await db.collection('config').doc('settings').set({
+        sarRate: sar,
+        usdRate: usd,
+        // توافق مع الصفحات القديمة التي تقرأ rates.sarSouth / rates.usdSouth
         rates: {
-          sarSouth: sarSouth,
-          usdSouth: usdSouth,
-          sarNorth: sarNorth,
-          usdNorth: usdNorth
+          sarSouth: sar,
+          usdSouth: usd,
+          sarNorth: sar,
+          usdNorth: usd
         },
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
 
-      toast('✅ تم حفظ أسعار الصرف', 'success');
-      console.log('[RATES] saved:', { sarSouth, usdSouth, sarNorth, usdNorth });
+      toast('✅ تم حفظ سعر الصرف — سيتم تحديث كل المنتجات فوراً', 'success');
+      console.log('[RATES] saved:', { sar: sar, usd: usd });
     } catch(e) {
       toast('❌ فشل الحفظ: ' + e.message, 'error');
       console.error('[__saveRates] error:', e);
