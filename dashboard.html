@@ -2930,6 +2930,18 @@ function __supCatKeys(s){
   return c.filter(function(k){ return !!k; });
 }
 
+function __supLinkedProducts(s){
+  var products = state.products || [];
+  var sid = (s.id||'').toString();
+  var phone = (s.phone||'').toString().trim();
+  var name = (s.name||'').toString().trim();
+  return products.filter(function(p){
+    var ps = (p.supplierId||p.supplier||'').toString();
+    var pp = (p.supplierPhone||'').toString().trim();
+    var pn = (p.supplierName||'').toString().trim();
+    return (sid && (ps===sid)) || (phone && pp && pp===phone) || (name && pn && pn===name);
+  });
+}
 function __supRowHtml(s, list){
   var idx = list.indexOf(s);
   var cats = __supCatKeys(s);
@@ -2937,13 +2949,15 @@ function __supRowHtml(s, list){
     var f = SUPPLIER_CATS.filter(function(c){ return c.key === k; })[0];
     return f ? f.name : k;
   }).join(' · ') : 'بدون قسم';
+  var linked = __supLinkedProducts(s);
   return '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:12px;padding:12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">'
     +   '<div style="flex:1;min-width:0">'
     +     '<div style="font-size:13px;font-weight:800;color:#fff">' + esc(s.name||'—') + '</div>'
-    +     '<div style="font-size:11px;color:#a78bfa">📞 ' + esc(s.phone||'—') + ' · ' + (Array.isArray(s.products) ? s.products.length : 0) + ' منتج</div>'
+    +     '<div style="font-size:11px;color:#a78bfa">📞 ' + esc(s.phone||'—') + ' · ' + linked.length + ' منتج مرتبط</div>'
     +     '<div style="font-size:10px;color:#8b7fb8;margin-top:2px">' + esc(catLbl) + '</div>'
     +   '</div>'
     +   '<div style="display:flex;gap:4px;flex-shrink:0">'
+    +     '<button data-sprod="' + idx + '" style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);color:#4ade80;padding:6px 9px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer">📦</button>'
     +     '<button data-sedit="' + idx + '" style="background:rgba(155,77,255,0.15);border:1px solid rgba(155,77,255,0.3);color:#a78bfa;padding:6px 9px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer">✏️</button>'
     +     '<button data-sdel="' + idx + '" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#f87171;padding:6px 9px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer">🗑️</button>'
     +   '</div>'
@@ -2991,6 +3005,9 @@ async function showSupplierManager(){
   document.querySelectorAll('[data-sadd]').forEach(function(b){
     b.onclick = function(e){ e.stopPropagation(); showSupplierForm(null); };
   });
+  document.querySelectorAll('[data-sprod]').forEach(function(b){
+    b.onclick = function(e){ e.stopPropagation(); showSupplierProducts(parseInt(this.dataset.sprod,10)); };
+  });
   document.querySelectorAll('[data-sedit]').forEach(function(b){
     b.onclick = function(e){ e.stopPropagation(); showSupplierForm(window.__v279State.suppliers[parseInt(this.dataset.sedit,10)]); };
   });
@@ -2998,6 +3015,87 @@ async function showSupplierManager(){
     b.onclick = function(e){ e.stopPropagation(); deleteSupplier(parseInt(this.dataset.sdel,10)); };
   });
 }
+
+
+window.showSupplierProducts = async function(idx){
+  var list = window.__v279State && window.__v279State.suppliers ? window.__v279State.suppliers : [];
+  var sup = list[idx];
+  if(!sup){ toast('المورد غير موجود','error'); return; }
+  var linked = __supLinkedProducts(sup);
+  var allProducts = state.products || [];
+  var linkedIds = {}; linked.forEach(function(p){ linkedIds[p.id]=1; });
+  var unlinked = allProducts.filter(function(p){ return !linkedIds[p.id]; });
+
+  function render(){
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">'
+      + '<div><div style="font-size:14px;font-weight:900;color:#fff">📦 منتجات المورد</div><div style="font-size:11px;color:#a78bfa">'+esc(sup.name||'—')+' · '+linked.length+' منتج</div></div>'
+      + '<button id="sp-link-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:none;padding:8px 12px;border-radius:10px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer">+ ربط منتج</button>'
+      + '</div>';
+    if(!linked.length){
+      h += '<div style="padding:14px;background:rgba(155,77,255,0.05);border-radius:10px;font-size:12px;color:#a78bfa;text-align:center;margin-bottom:10px">لا توجد منتجات مرتبطة بهذا المورد</div>';
+    } else {
+      h += '<div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto">';
+      linked.forEach(function(p){
+        h += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">'
+          + '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.name||'—')+'</div>'
+          + '<div style="font-size:11px;color:#a78bfa">'+(Number(p.price)||0).toLocaleString('ar-EG')+' ر.ي · '+esc(p.category||'—')+'</div></div>'
+          + '<div style="display:flex;gap:4px;flex-shrink:0">'
+          + '<button data-sp-edit="'+esc(p.id)+'" style="background:rgba(155,77,255,0.15);border:1px solid rgba(155,77,255,0.3);color:#a78bfa;padding:6px 8px;border-radius:8px;font-family:inherit;font-size:11px;cursor:pointer">تعديل</button>'
+          + '<button data-sp-unlink="'+esc(p.id)+'" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);color:#f87171;padding:6px 8px;border-radius:8px;font-family:inherit;font-size:11px;cursor:pointer">فك الربط</button>'
+          + '</div></div>';
+      });
+      h += '</div>';
+    }
+    showModal('📦 منتجات ' + esc(sup.name||'المورد'), h);
+    var lb=document.getElementById('sp-link-btn'); if(lb) lb.onclick=function(){ showLinkProductToSupplier(idx); };
+    document.querySelectorAll('[data-sp-edit]').forEach(function(b){ b.onclick=function(){ var id=this.dataset.spEdit; closeModal(); setTimeout(function(){ if(typeof showProductForm==='function') showProductForm(id); },150); }; });
+    document.querySelectorAll('[data-sp-unlink]').forEach(function(b){ b.onclick=async function(){
+      var id=this.dataset.spUnlink; if(!confirm('فك ربط هذا المنتج من المورد؟')) return;
+      try{
+        await db.collection('products').doc(id).update({ supplier:null, supplierId:null, supplierName:null, supplierPhone:null });
+        var p=(state.products||[]).find(function(x){return x.id===id;}); if(p){ p.supplier=null; p.supplierId=null; p.supplierName=null; p.supplierPhone=null; }
+        linked = __supLinkedProducts(sup); linkedIds={}; linked.forEach(function(x){linkedIds[x.id]=1;}); unlinked = (state.products||[]).filter(function(x){return !linkedIds[x.id];});
+        toast('✅ تم فك الربط','success'); render();
+      }catch(e){ toast('❌ '+e.message,'error'); }
+    }; });
+  }
+  render();
+};
+
+window.showLinkProductToSupplier = function(supIdx){
+  var list = window.__v279State && window.__v279State.suppliers ? window.__v279State.suppliers : [];
+  var sup = list[supIdx]; if(!sup) return;
+  var linked = __supLinkedProducts(sup); var linkedIds={}; linked.forEach(function(p){linkedIds[p.id]=1;});
+  var unlinked = (state.products||[]).filter(function(p){ return !linkedIds[p.id]; });
+  var qid='sp-search', lid='sp-list';
+  var h = '<div style="margin-bottom:10px"><input id="'+qid+'" placeholder="ابحث عن منتج..." style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(155,77,255,0.3);background:rgba(0,0,0,0.25);color:#fff;font-family:inherit"></div>'
+    + '<div id="'+lid+'" style="max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>';
+  showModal('ربط منتج بـ ' + esc(sup.name||'المورد'), h);
+  function draw(filter){
+    var f=(filter||'').toLowerCase();
+    var items=unlinked.filter(function(p){ return !f || (p.name||'').toLowerCase().indexOf(f)!==-1 || (p.category||'').toLowerCase().indexOf(f)!==-1; }).slice(0,60);
+    var box=document.getElementById(lid); if(!box) return;
+    if(!items.length){ box.innerHTML='<div style="color:#a78bfa;font-size:12px;padding:10px;text-align:center">لا توجد منتجات</div>'; return; }
+    box.innerHTML = items.map(function(p){
+      return '<div style="background:rgba(155,77,255,0.06);border:1px solid rgba(155,77,255,0.15);border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">'
+        + '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.name||'—')+'</div><div style="font-size:10px;color:#a78bfa">'+esc(p.category||'—')+'</div></div>'
+        + '<button data-linkpid="'+esc(p.id)+'" style="background:#22c55e;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-family:inherit;font-weight:800;font-size:11px;cursor:pointer">ربط</button>'
+        + '</div>';
+    }).join('');
+    box.querySelectorAll('[data-linkpid]').forEach(function(b){ b.onclick=async function(){
+      var pid=this.dataset.linkpid; var btn=this; btn.disabled=true; btn.textContent='...';
+      try{
+        var sid = sup.id || sup._docId || sup.phone || sup.name;
+        await db.collection('products').doc(pid).update({ supplier:sid, supplierId:sid, supplierName:sup.name||null, supplierPhone:sup.phone||null, supplierCategory:(sup.category||null) });
+        var p=(state.products||[]).find(function(x){return x.id===pid;}); if(p){ p.supplier=sid; p.supplierId=sid; p.supplierName=sup.name||null; p.supplierPhone=sup.phone||null; }
+        toast('✅ تم ربط المنتج بالمورد','success');
+        closeModal(); setTimeout(function(){ showSupplierProducts(supIdx); },150);
+      }catch(e){ btn.disabled=false; btn.textContent='ربط'; toast('❌ '+e.message,'error'); }
+    }; });
+  }
+  draw('');
+  var inp=document.getElementById(qid); if(inp) inp.oninput=function(){ draw(this.value); };
+};
 
 async function __deleteSupplierEverywhere(s){
   // 1) من config/suppliers
