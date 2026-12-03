@@ -147,7 +147,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(245,158,11,0.15) 0%,trans
 <script>
 var auth, db;
 /* v292-full */
-var state = { user:null, userData:{}, orders:[], products:[], transactions:[], users:[], suppliers:[], banks:[], auditLog:[], period:'month', periodCustom:{from:null,to:null}, activeTab:'overview', txFilter:'all', txSearch:'', charts:[] , receipts: []};
+var state = { user:null, userData:{}, orders:[], products:[], transactions:[], users:[], suppliers:[], banks:[], auditLog:[], bookings:[], period:'month', periodCustom:{from:null,to:null}, activeTab:'overview', txFilter:'all', txSearch:'', charts:[] , receipts: []};
 
 try { firebase.initializeApp(window.FIREBASE_CONFIG); auth = firebase.auth(); db = firebase.firestore(); } catch(e){ console.error(e); }
 
@@ -200,7 +200,8 @@ async function loadAll(){
     db.collection('users').get().catch(function(){return {docs:[]};}),
     db.collection('config').doc('suppliers').get().catch(function(){return null;}),
     db.collection('audit_log').orderBy('createdAt','desc').limit(200).get().catch(function(){return {docs:[]};}),
-    db.collection('receipts').orderBy('sentAt','desc').limit(200).get().catch(function(){return {docs:[]};})
+    db.collection('receipts').orderBy('sentAt','desc').limit(200).get().catch(function(){return {docs:[]};}),
+    db.collection('bookings').get().catch(function(){return {docs:[]};})
   ]);
   state.orders = r[0].docs.map(function(d){ return Object.assign({}, d.data(), {id:d.id}); });
   state.products = r[1].docs.map(function(d){ return Object.assign({}, d.data(), {id:d.id}); });
@@ -210,6 +211,7 @@ async function loadAll(){
   try { var bd = await db.collection('config').doc('banks').get(); if(bd.exists) state.banks = bd.data().list || []; } catch(e){}
   state.auditLog = r[5].docs.map(function(d){ return Object.assign({}, d.data(), {id:d.id}); });
   state.receipts = r[6].docs.map(function(d){ return Object.assign({}, d.data(), {id:d.id}); });
+  state.bookings = (r[7] && r[7].docs ? r[7].docs : []).map(function(d){ return Object.assign({}, d.data(), {id:d.id}); });
 }
 
 async function logAudit(action, target, details){
@@ -300,6 +302,11 @@ function renderOverview(){
     + '<div class="acc-kpi exp"><div class="acc-kpi-num">'+fmt(s.expenses)+'</div><div class="acc-kpi-lbl">المصروفات</div></div>'
     + '<div class="acc-kpi profit"><div class="acc-kpi-num">'+fmt(s.profit)+'</div><div class="acc-kpi-lbl">صافي الربح</div></div>'
     + '<div class="acc-kpi pending"><div class="acc-kpi-num">'+s.pending+'</div><div class="acc-kpi-lbl">معلقة</div></div>'
+    + '</div>'
+    + '<div class="acc-card" style="margin-bottom:12px"><div class="acc-card-h"><div class="acc-card-title">🧾 ملخص مصادر مرتبط فعلياً</div></div>'
+    + '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">إيرادات الطلبات المكتملة</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#22c55e">'+fmt(s.revenue)+' ر</div></div></div>'
+    + '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">إيرادات الحجوزات المؤكدة</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#3b82f6">'+fmt((state.bookings||[]).filter(function(b){var st=(b.status||'').toLowerCase();return st==='confirmed'||st==='completed'||st==='paid'||st==='approved';}).reduce(function(sum,b){return sum+(Number(b.total||b.amount||b.price||b.paidAmount)||0);},0))+' ر</div></div></div>'
+    + '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">ديون موردين مستحقة (بعد 3 أيام)</div><div class="acc-tx-s">من الطلبات المسلّمة حسب تكلفة المنتج</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#f59e0b">'+fmt((function(){var total=0,nowMs=Date.now(),three=3*86400000;(state.orders||[]).filter(function(o){var st=(o.status||'').toLowerCase();return st==='delivered'||st==='completed';}).forEach(function(o){var dAt=o.deliveredAt||o.fulfilledAt||o.completedAt||o.updatedAt||o.createdAt;var dMs=dAt&&dAt.toDate?dAt.toDate().getTime():(dAt?new Date(dAt).getTime():0);var ready=(dMs?(nowMs-dMs):three)>=three; if(!ready) return; (o.items||[]).forEach(function(it){var prod=(state.products||[]).find(function(p){return p.id===it.productId||p.id===it.id;});var qty=Number(it.qty||it.quantity||1)||1;var cost=Number(it.costPrice||it.cost||it.purchasePrice||(prod&&prod.costPrice)||(prod&&prod.cost)||0); total+=cost*qty;});}); return total;})())+' ر</div></div></div>'
     + '</div>'
     + '<div class="acc-charts">'
     + '<div class="acc-chart-box"><div class="acc-chart-title">📈 مبيعات آخر 7 أيام</div><div class="acc-chart-canvas"><canvas id="ch-line"></canvas></div></div>'
@@ -634,10 +641,75 @@ function renderSuppliers(){
 }
 
 function renderDebts(){
-  var oweSuppliers = state.suppliers.filter(function(s){ return Number(s.balance) > 0; });
-  var advances = state.transactions.filter(function(t){ return t.type==='advance' && t.status==='approved'; });
+  // Real balances from transactions (approved, not rejected)
+  var byUser = {};
+  (state.transactions||[]).forEach(function(t){
+    if(t.status === 'rejected') return;
+    var uid = t.userId || t.supplierId || ('name:' + (t.userName||t.supplierName||'غير معروف'));
+    if(!byUser[uid]) byUser[uid] = { uid:uid, name: t.userName||t.supplierName||'غير معروف', role: t.userRole||'', advance:0, deduction:0, paid:0, expense:0, income:0, count:0 };
+    var b = byUser[uid];
+    var a = Number(t.amount)||0;
+    b.count++;
+    if(t.type==='advance') b.advance += a;
+    else if(t.type==='deduction') b.deduction += a;
+    else if(t.type==='paid') b.paid += a;
+    else if(t.type==='expense') b.expense += a;
+    else if(t.type==='income') b.income += a;
+  });
+  var balances = Object.keys(byUser).map(function(k){
+    var b = byUser[k];
+    b.netDebt = (b.advance) - (b.deduction + b.paid);
+    return b;
+  }).sort(function(x,y){ return Math.abs(y.netDebt) - Math.abs(x.netDebt); });
+  var totalDebt = 0; balances.forEach(function(b){ if(b.netDebt>0) totalDebt += b.netDebt; });
+
+  // Supplier debts from delivered/completed orders, due after 3 days
+  var supplierDebts = (function(){
+    var map = {}; var nowMs = Date.now(); var threeDays = 3*24*60*60*1000;
+    var deliveredOrders = (state.orders||[]).filter(function(o){
+      var st=(o.status||'').toLowerCase();
+      return st==='delivered' || st==='completed';
+    });
+    var documented = {};
+    (state.transactions||[]).forEach(function(t){
+      if((t.type==='supplier_due' || t.type==='supplier_debt') && t.status!=='rejected'){
+        var k=(t.supplierId||t.userId||'')+'|'+(t.orderRef||t.orderId||'');
+        documented[k]=true;
+        if(Array.isArray(t.orderIds)) t.orderIds.forEach(function(oid){ documented[(t.supplierId||t.userId||'')+'|'+oid]=true; });
+      }
+    });
+    deliveredOrders.forEach(function(o){
+      var dAt = o.deliveredAt || o.fulfilledAt || o.completedAt || o.updatedAt || o.createdAt;
+      var dMs = dAt && dAt.toDate ? dAt.toDate().getTime() : (dAt ? new Date(dAt).getTime() : 0);
+      var ageMs = dMs ? (nowMs - dMs) : threeDays;
+      var dueReady = ageMs >= threeDays;
+      var daysLeft = dueReady ? 0 : Math.ceil((threeDays - ageMs)/86400000);
+      var items = Array.isArray(o.items)?o.items:[];
+      items.forEach(function(it){
+        var prod = (state.products||[]).find(function(p){return p.id===it.productId || p.id===it.id;});
+        var sid = (it.supplierId||it.supplier||(prod&&prod.supplierId)||(prod&&prod.supplier)||'').toString();
+        var sname = (it.supplierName||(prod&&prod.supplierName)||sid||'مورد غير معروف').toString();
+        var qty = Number(it.qty||it.quantity||1)||1;
+        var cost = Number(it.costPrice||it.cost||it.purchasePrice||(prod&&prod.costPrice)||(prod&&prod.cost)||0);
+        var lineTotal = cost * qty;
+        if(!sid && !sname) return;
+        var key = sid || sname;
+        if(!map[key]) map[key]={supplierId:sid,supplierName:sname,total:0,readyTotal:0,waitingTotal:0,orders:{},items:0};
+        map[key].total += lineTotal; map[key].items += 1;
+        map[key].orders[o.id] = {dueReady:dueReady, daysLeft:daysLeft};
+        if(dueReady) map[key].readyTotal += lineTotal; else map[key].waitingTotal += lineTotal;
+        var dk = (sid||sname)+'|'+o.id;
+        if(documented[dk]) map[key].documented = true;
+      });
+    });
+    return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return b.readyTotal-a.readyTotal || b.total-a.total; });
+  })();
+  window.__supplierDebts = supplierDebts;
+  var totalSupDue = supplierDebts.reduce(function(s,x){ return s + (x.readyTotal||0); }, 0);
+
+  // Customer unpaid debts (existing logic, kept)
   var byCust = {};
-  state.orders.forEach(function(o){
+  (state.orders||[]).forEach(function(o){
     if(o.status==='cancelled' || o.status==='completed') return;
     var paid = (o.payment && o.payment.status === 'verified') || o.workflowStatus !== 'awaiting_verification';
     if(paid) return;
@@ -648,36 +720,104 @@ function renderDebts(){
     byCust[cid].count++;
     if(ts && ts < byCust[cid].oldest) byCust[cid].oldest = ts;
   });
-  var customerDebts = Object.keys(byCust).map(function(k){
-    var c = byCust[k];
-    c.days = c.oldest ? Math.floor((Date.now()-c.oldest)/86400000) : 0;
-    return c;
-  }).sort(function(a,b){ return b.days - a.days; });
-  var totalOwe = oweSuppliers.reduce(function(s,x){ return s + (Number(x.balance)||0); }, 0);
-  var totalAdv = advances.reduce(function(s,x){ return s + (Number(x.amount)||0); }, 0);
-  var totalCust = customerDebts.reduce(function(s,x){ return s + x.total; }, 0);
-  return '<div class="acc-kpis" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:14px">'
-    + '<div class="acc-kpi exp"><div class="acc-kpi-num">'+fmt(totalOwe)+'</div><div class="acc-kpi-lbl">للموردين</div></div>'
-    + '<div class="acc-kpi cogs"><div class="acc-kpi-num">'+fmt(totalAdv)+'</div><div class="acc-kpi-lbl">سلف موظفين</div></div>'
+  var customerDebts = Object.keys(byCust).map(function(k){ var c=byCust[k]; c.days=c.oldest?Math.floor((Date.now()-c.oldest)/86400000):0; return c; }).sort(function(a,b){ return b.days-a.days; });
+  var totalCust = customerDebts.reduce(function(s,x){ return s+x.total; },0);
+
+  var html = '<div class="acc-kpis" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:14px">'
+    + '<div class="acc-kpi exp"><div class="acc-kpi-num">'+fmt(totalSupDue)+'</div><div class="acc-kpi-lbl">مستحق للموردين</div></div>'
+    + '<div class="acc-kpi cogs"><div class="acc-kpi-num">'+fmt(totalDebt)+'</div><div class="acc-kpi-lbl">صافي مستحق (معاملات)</div></div>'
     + '<div class="acc-kpi profit"><div class="acc-kpi-num">'+fmt(totalCust)+'</div><div class="acc-kpi-lbl">ديون عملاء</div></div>'
-    + '</div>'
-    + '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">💳 ديون العملاء ('+customerDebts.length+')</div></div>'
-    + (customerDebts.length ? customerDebts.map(function(c){
-        var color = c.days > 14 ? '#ef4444' : (c.days > 7 ? '#f59e0b' : '#22c55e');
-        return '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">'+esc(c.name)+'</div><div class="acc-tx-s">📞 '+esc(c.phone||'—')+' · '+c.count+' طلب · <span style="color:'+color+'">منذ '+c.days+' يوم</span></div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:'+color+'">'+fmt(c.total)+' ر</div></div></div>';
-      }).join('') : '<div class="acc-empty-txt" style="padding:8px">لا ديون</div>')
-    + '</div>'
-    + '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">🏢 مستحقات الموردين</div></div>'
-    + (oweSuppliers.length ? oweSuppliers.map(function(s){
-        return '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">'+esc(s.name||'—')+'</div><div class="acc-tx-s">📞 '+esc(s.phone||'—')+'</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#ef4444">'+fmt(s.balance)+' ر</div></div></div>';
-      }).join('') : '<div class="acc-empty-txt" style="padding:8px">لا توجد</div>')
-    + '</div>'
-    + '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">👥 سلف الموظفين</div></div>'
-    + (advances.length ? advances.slice(0,15).map(function(t){
-        return '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">'+esc(t.userName||'—')+'</div><div class="acc-tx-s">'+fmtDate(t.createdAt)+(t.reason?' · '+esc(t.reason):'')+'</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:#f59e0b">'+fmt(t.amount)+' ر</div></div></div>';
-      }).join('') : '<div class="acc-empty-txt" style="padding:8px">لا سلف</div>')
     + '</div>';
+
+  // Supplier debts section
+  html += '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">🏭 ديون الموردين بعد التسليم (3 أيام)</div></div>';
+  if(!supplierDebts.length){
+    html += '<div class="acc-empty-txt" style="padding:8px">لا توجد طلبات مسلّمة للموردين</div>';
+  } else {
+    html += supplierDebts.slice(0,12).map(function(d){
+      var orderIds = Object.keys(d.orders);
+      var minDays = 0; orderIds.forEach(function(oid){ var o=d.orders[oid]; if(!o.dueReady) minDays=Math.max(minDays,o.daysLeft||0); });
+      var statusHtml = d.documented ? '<span style="color:#22c55e;font-weight:800;font-size:10px">موثّق</span>' : (d.readyTotal>0 ? '<span style="color:#f59e0b;font-weight:800;font-size:10px">مستحق للتوثيق</span>' : '<span style="color:#a78bfa;font-weight:800;font-size:10px">انتظار '+minDays+' يوم</span>');
+      var btns = '';
+      if(!d.documented && d.readyTotal>0){
+        btns = '<div style="display:flex;gap:6px;margin-top:8px"><button class="acc-btn" style="flex:1;padding:8px;font-size:11px" onclick="window.__documentSupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')">توثيق الدين</button><button class="acc-btn-sec" style="flex:1;padding:8px;font-size:11px" onclick="window.__paySupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')">تسجيل دفع</button></div>';
+      } else if(d.documented){
+        btns = '<div style="display:flex;gap:6px;margin-top:8px"><button class="acc-btn-sec" style="flex:1;padding:8px;font-size:11px" onclick="window.__paySupplierDebt(\''+esc(d.supplierId||d.supplierName)+'\')">تسجيل دفع</button></div>';
+      } else {
+        btns = '<div style="margin-top:6px;font-size:10px;color:#a78bfa">يُوثّق للاستحقاق بعد 3 أيام من التسليم</div>';
+      }
+      return '<div class="acc-tx" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;gap:8px"><div class="acc-tx-l"><div class="acc-tx-t">🏭 '+esc(d.supplierName)+'</div><div class="acc-tx-s">'+orderIds.length+' طلب مسلّم · '+d.items+' بند</div></div><div class="acc-tx-r"><div class="acc-tx-amt">'+fmt(d.total)+' ر</div>'+statusHtml+'</div></div><div style="display:flex;gap:10px;margin-top:6px;font-size:10px;color:#c4b5fd"><span style="color:#f59e0b">مستحق الآن: '+fmt(d.readyTotal)+'</span><span>بانتظار: '+fmt(d.waitingTotal)+'</span></div>'+btns+'</div>';
+    }).join('');
+  }
+  html += '</div>';
+
+  // Real person balances from transactions
+  html += '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">📒 أرصدة فعلية (من المعاملات)</div></div>';
+  if(!balances.length){
+    html += '<div class="acc-empty-txt" style="padding:8px">لا توجد معاملات</div>';
+  } else {
+    html += balances.slice(0,12).map(function(b){
+      var debtColor = b.netDebt > 0 ? '#f87171' : (b.netDebt < 0 ? '#4ade80' : '#a78bfa');
+      var debtLabel = b.netDebt > 0 ? 'عليه '+fmt(b.netDebt)+' ر' : (b.netDebt < 0 ? 'له '+fmt(Math.abs(b.netDebt))+' ر' : 'مصفّر');
+      return '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">'+esc(b.name)+'</div><div class="acc-tx-s">'+esc(b.role||'—')+' · '+b.count+' معاملة · تقدمة '+fmt(b.advance)+' / خصم '+fmt(b.deduction)+' / دفعة '+fmt(b.paid)+'</div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:'+debtColor+'">'+debtLabel+'</div></div></div>';
+    }).join('');
+  }
+  html += '</div>';
+
+  // Customer debts
+  html += '<div class="acc-card"><div class="acc-card-h"><div class="acc-card-title">💳 ديون العملاء ('+customerDebts.length+')</div></div>';
+  html += (customerDebts.length ? customerDebts.map(function(c){
+    var color = c.days > 14 ? '#ef4444' : (c.days > 7 ? '#f59e0b' : '#22c55e');
+    return '<div class="acc-tx"><div class="acc-tx-l"><div class="acc-tx-t">'+esc(c.name)+'</div><div class="acc-tx-s">📞 '+esc(c.phone||'—')+' · '+c.count+' طلب · <span style="color:'+color+'">منذ '+c.days+' يوم</span></div></div><div class="acc-tx-r"><div class="acc-tx-amt" style="color:'+color+'">'+fmt(c.total)+' ر</div></div></div>';
+  }).join('') : '<div class="acc-empty-txt" style="padding:8px">لا ديون</div>');
+  html += '</div>';
+
+  return html;
 }
+
+window.__documentSupplierDebt = async function(supplierKey){
+  var list = window.__supplierDebts || [];
+  var d = list.find(function(x){ return (x.supplierId||x.supplierName)===supplierKey; });
+  if(!d){ toast('لم يتم العثور على المورد','error'); return; }
+  if(!(d.readyTotal>0)){ toast('لا يوجد مبلغ مستحق للتوثيق بعد (انتظر 3 أيام من التسليم)','error'); return; }
+  if(!confirm('توثيق دين للمورد '+d.supplierName+' بمبلغ '+Math.round(d.readyTotal)+' ر.ي؟')) return;
+  try{
+    var orderIds = Object.keys(d.orders).filter(function(oid){ return d.orders[oid].dueReady; });
+    await db.collection('transactions').add({
+      type:'supplier_due', userId: d.supplierId||'', userName: d.supplierName||'مورد', userRole:'supplier',
+      supplierId: d.supplierId||'', supplierName: d.supplierName||'',
+      amount: Math.round(d.readyTotal),
+      reason: 'دين مورد مستحق بعد التسليم (3 أيام) - طلبات: ' + orderIds.slice(0,10).join(', '),
+      orderIds: orderIds, status:'approved',
+      approvedBy: state.user.uid, approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast('✅ تم توثيق دين المورد','success');
+    await loadAll(); renderTab(state.activeTab||'debts');
+  }catch(e){ toast('❌ '+e.message,'error'); }
+};
+
+window.__paySupplierDebt = async function(supplierKey){
+  var list = window.__supplierDebts || [];
+  var d = list.find(function(x){ return (x.supplierId||x.supplierName)===supplierKey; });
+  if(!d){ toast('لم يتم العثور على المورد','error'); return; }
+  var amount = prompt('مبلغ الدفع للمورد '+d.supplierName+' (ر.ي):', String(Math.round(d.readyTotal||d.total||0)));
+  if(amount===null) return;
+  amount = Number(amount)||0;
+  if(amount<=0){ toast('أدخل مبلغاً صحيحاً','error'); return; }
+  if(!confirm('تسجيل دفع '+Math.round(amount)+' ر.ي للمورد '+d.supplierName+'؟')) return;
+  try{
+    await db.collection('transactions').add({
+      type:'paid', userId: d.supplierId||'', userName: d.supplierName||'مورد', userRole:'supplier',
+      supplierId: d.supplierId||'', supplierName: d.supplierName||'',
+      amount: Math.round(amount), reason: 'دفعة لمورد عن طلبات مسلّمة', status:'approved',
+      approvedBy: state.user.uid, approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast('✅ تم تسجيل دفع المورد','success');
+    await loadAll(); renderTab(state.activeTab||'debts');
+  }catch(e){ toast('❌ '+e.message,'error'); }
+};
 
 function renderReports(){
   var s = calcStats();
