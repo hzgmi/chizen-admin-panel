@@ -1234,67 +1234,122 @@ function updatePaymentsBadge(){
 
 function renderAccountant(){
   var orders = state.orders || [];
-  var notifs = state.notifications || [];
-  
-  var completed = orders.filter(function(o){ return o.status === 'completed'; });
-  var pending = orders.filter(function(o){ return o.status === 'pending'; });
-  
-  var totalRevenue = 0;
-  completed.forEach(function(o){ totalRevenue += Number(o.total) || 0; });
-  
-  var today = new Date(); today.setHours(0,0,0,0);
-  var todayRevenue = 0, weekRevenue = 0, monthRevenue = 0;
-  var weekAgo = new Date(today.getTime() - 7*24*60*60*1000);
-  var monthAgo = new Date(today.getTime() - 30*24*60*60*1000);
-  
-  completed.forEach(function(o){
-    var d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : null;
-    if (!d) return;
-    var t = Number(o.total) || 0;
-    if (d >= today) todayRevenue += t;
-    if (d >= weekAgo) weekRevenue += t;
-    if (d >= monthAgo) monthRevenue += t;
+  var bookings = state.bookings || [];
+  var txns = state.transactions || [];
+  var period = window.__accPeriod || 'all';
+  var now = new Date(); var today = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  var weekAgo = new Date(today.getTime() - 7*86400000);
+  var monthAgo = new Date(today.getTime() - 30*86400000);
+  function inPeriod(d){
+    if(!d) return period === 'all';
+    var dt = d.toDate ? d.toDate() : new Date(d);
+    if(period==='today') return dt >= today;
+    if(period==='week') return dt >= weekAgo;
+    if(period==='month') return dt >= monthAgo;
+    return true;
+  }
+  function amt(x){ return Number(x)||0; }
+  function fmt(n){ return Math.round(n).toLocaleString('ar-EG'); }
+
+  var completed = orders.filter(function(o){ return o.status==='completed' && inPeriod(o.createdAt); });
+  var pendingOrders = orders.filter(function(o){ return o.status==='pending' && inPeriod(o.createdAt); });
+  var cancelled = orders.filter(function(o){ return o.status==='cancelled' && inPeriod(o.createdAt); });
+  var refunded = orders.filter(function(o){ return (o.status==='refunded' || o.refunded) && inPeriod(o.createdAt); });
+
+  var orderRevenue = 0; completed.forEach(function(o){ orderRevenue += amt(o.total); });
+  var pendingValue = 0; pendingOrders.forEach(function(o){ pendingValue += amt(o.total); });
+  var refundedValue = 0; refunded.forEach(function(o){ refundedValue += amt(o.total); });
+
+  var doneBookings = bookings.filter(function(b){ var st=(b.status||'').toLowerCase(); return (st==='confirmed'||st==='completed'||st==='paid'||st==='approved') && inPeriod(b.createdAt||b.bookedAt); });
+  var bookingRevenue = 0; doneBookings.forEach(function(b){ bookingRevenue += amt(b.total||b.amount||b.price||b.paidAmount); });
+
+  var periodTx = txns.filter(function(t){ return inPeriod(t.createdAt); });
+  var txIncome=0, txExpense=0, txAdvance=0, txDeduction=0, txPaid=0;
+  periodTx.forEach(function(t){
+    var a=amt(t.amount);
+    if(t.status==='rejected') return;
+    if(t.type==='income') txIncome+=a;
+    else if(t.type==='expense') txExpense+=a;
+    else if(t.type==='advance') txAdvance+=a;
+    else if(t.type==='deduction') txDeduction+=a;
+    else if(t.type==='paid') txPaid+=a;
   });
-  
-  var pendingValue = 0;
-  pending.forEach(function(o){ pendingValue += Number(o.total) || 0; });
-  
-  return ''
-    + '<div class="vst">💼 المحاسب — نظرة مالية</div>'
-    + '<div class="vkg" style="grid-template-columns:repeat(2,1fr)">'
-    +   '<div class="vk sales"><div class="vk-icon">💰</div><div class="vk-num">' + Math.round(totalRevenue).toLocaleString('ar-EG') + '</div><div class="vk-lbl">إجمالي الإيرادات</div><div class="vk-trend">' + completed.length + ' طلب مكتمل</div></div>'
-    +   '<div class="vk orders"><div class="vk-icon">⏳</div><div class="vk-num">' + Math.round(pendingValue).toLocaleString('ar-EG') + '</div><div class="vk-lbl">مبالغ معلّقة</div><div class="vk-trend">' + pending.length + ' طلب</div></div>'
-    + '</div>'
-    + '<div class="vst">📅 الإيرادات الزمنية</div>'
-    + '<div class="vkg" style="grid-template-columns:repeat(3,1fr)">'
-    +   '<div class="vk products"><div class="vk-num" style="font-size:16px">' + Math.round(todayRevenue).toLocaleString('ar-EG') + '</div><div class="vk-lbl">اليوم</div></div>'
-    +   '<div class="vk products"><div class="vk-num" style="font-size:16px">' + Math.round(weekRevenue).toLocaleString('ar-EG') + '</div><div class="vk-lbl">آخر 7 أيام</div></div>'
-    +   '<div class="vk products"><div class="vk-num" style="font-size:16px">' + Math.round(monthRevenue).toLocaleString('ar-EG') + '</div><div class="vk-lbl">آخر 30 يوم</div></div>'
-    + '</div>'
-    + '<div class="vst">⚡ إجراءات</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">'
-    +   '<button onclick="accountantViewTransactions()" style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.3);border-radius:16px;padding:16px;color:#fff;font-family:inherit;cursor:pointer;text-align:right">'
-    +     '<div style="font-size:24px;margin-bottom:6px">💸</div>'
-    +     '<div style="font-size:13px;font-weight:800">المعاملات</div>'
-    +     '<div style="font-size:11px;color:#a78bfa;margin-top:2px">تقدمات / خصومات / دفعات</div>'
-    +   '</button>'
-    +   '<button onclick="accountantAddTransaction()" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;border-radius:16px;padding:16px;color:#fff;font-family:inherit;cursor:pointer;text-align:right;box-shadow:0 8px 24px rgba(168,85,247,0.35)">'
-    +     '<div style="font-size:24px;margin-bottom:6px">➕</div>'
-    +     '<div style="font-size:13px;font-weight:800">معاملة جديدة</div>'
-    +     '<div style="font-size:11px;opacity:0.85;margin-top:2px">تسجيل تقدم أو دفعة</div>'
-    +   '</button>'
-    + '</div>'
-    + '<div class="vst">🕐 آخر الطلبات المكتملة</div>'
-    + '<div class="vlist">'
-    +   (completed.slice(0, 10).map(function(o){
-        var date = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleDateString('ar-YE', {month:'short', day:'numeric'}) : '—';
-        return '<div class="vcard" onclick="showOrderDetail(\'' + o.id + '\')">'
-          + '<div class="vrow"><div class="vid">#' + o.id.slice(-6) + '</div><div class="vtitle">' + (o.customerName || 'عميل') + '</div><div class="vtotal" style="color:#22c55e">' + (Number(o.total)||0).toFixed(0) + ' ر</div></div>'
-          + '<div class="vmeta"><span>' + date + '</span><span class="vbadge done">مكتمل</span></div>'
-          + '</div>';
-      }).join('') || '<div class="vempty"><div class="vempty-icon">💰</div><div class="vempty-txt">لا توجد طلبات مكتملة بعد</div></div>')
-    + '</div>';
+
+  var totalIncome = orderRevenue + bookingRevenue + txIncome;
+  var totalExpense = txExpense + refundedValue;
+  var net = totalIncome - totalExpense;
+
+  var payMap = {};
+  completed.forEach(function(o){
+    var m = (o.paymentMethod||o.payment||o.payMethod||'غير محدد').toString();
+    payMap[m] = (payMap[m]||0) + amt(o.total);
+  });
+
+  function periodBtn(key,label){
+    var on = period===key;
+    return '<button onclick="window.__accSetPeriod(\''+key+'\')" style="flex:1;padding:8px 6px;border-radius:10px;border:1px solid '+(on?'#7c3aed':'rgba(155,77,255,0.2)')+';background:'+(on?'linear-gradient(135deg,#7c3aed,#ec4899)':'rgba(10,8,37,0.5)')+';color:#fff;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer">'+label+'</button>';
+  }
+
+  function row(label,val,color,sub){
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(155,77,255,0.08)"><div><div style="font-size:12px;color:#e9d5ff">'+esc(label)+'</div>'+ (sub?'<div style="font-size:10px;color:#a78bfa">'+esc(sub)+'</div>':'') +'</div><div style="font-weight:900;color:'+color+';font-size:13px">'+val+'</div></div>';
+  }
+
+  var payRows = Object.keys(payMap).sort(function(a,b){return payMap[b]-payMap[a];}).slice(0,6).map(function(k){
+    return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(155,77,255,0.08);font-size:12px"><span style="color:#c4b5fd">'+esc(k)+'</span><span style="font-weight:800;color:#fff">'+fmt(payMap[k])+' ر.ي</span></div>';
+  }).join('') || '<div style="color:#a78bfa;font-size:12px;padding:8px 0">لا توجد بيانات</div>';
+
+  var recentTx = periodTx.slice().sort(function(a,b){ var da=a.createdAt&&a.createdAt.toDate?a.createdAt.toDate().getTime():0; var db=b.createdAt&&b.createdAt.toDate?b.createdAt.toDate().getTime():0; return db-da; }).slice(0,5);
+  var txRows = recentTx.map(function(t){
+    var labels={advance:'تقدمة',deduction:'خصم',paid:'دفعة',expense:'مصروف',income:'إيراد'};
+    var colors={advance:'#f59e0b',deduction:'#ef4444',paid:'#22c55e',expense:'#ec4899',income:'#3b82f6'};
+    var d=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate().toLocaleDateString('ar-YE',{month:'short',day:'numeric'}):'—';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(155,77,255,0.08)"><div><div style="font-size:12px;font-weight:800;color:'+(colors[t.type]||'#fff')+'">'+(labels[t.type]||t.type)+'</div><div style="font-size:10px;color:#a78bfa">'+esc(t.userName||'—')+' · '+d+'</div></div><div style="font-weight:900;color:#fff;font-size:13px">'+fmt(amt(t.amount))+' ر.ي</div></div>';
+  }).join('') || '<div style="color:#a78bfa;font-size:12px;padding:8px 0">لا توجد معاملات في هذه الفترة</div>';
+
+  var html = '';
+  html += '<div class="vst">💼 المحاسب — لوحة مالية متكاملة</div>';
+  html += '<div style="display:flex;gap:6px;margin-bottom:14px">' + periodBtn('today','اليوم') + periodBtn('week','7 أيام') + periodBtn('month','30 يوم') + periodBtn('all','الكل') + '</div>';
+  html += '<div class="vkg" style="grid-template-columns:repeat(2,1fr)">';
+  html +=   '<div class="vk sales"><div class="vk-icon">💰</div><div class="vk-num">'+fmt(totalIncome)+'</div><div class="vk-lbl">إجمالي الدخل</div><div class="vk-trend">طلبات + حجوزات + إيرادات</div></div>';
+  html +=   '<div class="vk orders"><div class="vk-icon">📉</div><div class="vk-num">'+fmt(totalExpense)+'</div><div class="vk-lbl">إجمالي المصروف/المرتجع</div><div class="vk-trend">مصروفات + مرتجعات</div></div>';
+  html +=   '<div class="vk products"><div class="vk-icon">📊</div><div class="vk-num" style="color:'+(net>=0?'#22c55e':'#ef4444')+'">'+fmt(net)+'</div><div class="vk-lbl">الصافي</div><div class="vk-trend">'+(net>=0?'ربح':'عجز')+'</div></div>';
+  html +=   '<div class="vk orders"><div class="vk-icon">⏳</div><div class="vk-num">'+fmt(pendingValue)+'</div><div class="vk-lbl">معلّق (طلبات)</div><div class="vk-trend">'+pendingOrders.length+' طلب</div></div>';
+  html += '</div>';
+  html += '<div class="vst">🧾 تفصيل المصادر</div>';
+  html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:16px;padding:14px;margin-bottom:14px">';
+  html +=   row('🛍️ إيراد الطلبات المكتملة', fmt(orderRevenue)+' ر.ي', '#22c55e', completed.length+' طلب');
+  html +=   row('📅 إيراد الحجوزات المؤكدة', fmt(bookingRevenue)+' ر.ي', '#3b82f6', doneBookings.length+' حجز');
+  html +=   row('💰 إيرادات معاملات', fmt(txIncome)+' ر.ي', '#a78bfa', '');
+  html +=   row('💸 مصروفات معاملات', fmt(txExpense)+' ر.ي', '#ec4899', '');
+  html +=   row('↩️ مرتجعات/ملغي بقيمة', fmt(refundedValue)+' ر.ي', '#f59e0b', refunded.length+'');
+  html +=   row('📤 تقدمات', fmt(txAdvance)+' ر.ي', '#f59e0b', '');
+  html +=   row('➖ خصومات', fmt(txDeduction)+' ر.ي', '#ef4444', '');
+  html +=   row('✅ دفعات', fmt(txPaid)+' ر.ي', '#22c55e', '');
+  html += '</div>';
+  html += '<div class="vst">💳 حسب طريقة الدفع (الطلبات المكتملة)</div>';
+  html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:16px;padding:14px;margin-bottom:14px">' + payRows + '</div>';
+  html += '<div class="vst">⚡ إجراءات</div>';
+  html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">';
+  html +=   '<button onclick="accountantViewTransactions()" style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.3);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;text-align:right"><div style="font-size:22px;margin-bottom:4px">💸</div><div style="font-size:13px;font-weight:800">المعاملات</div><div style="font-size:11px;color:#a78bfa">عرض/اعتماد/رفض</div></button>';
+  html +=   '<button onclick="accountantAddTransaction()" style="background:linear-gradient(135deg,#7c3aed,#ec4899);border:none;border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;text-align:right;box-shadow:0 8px 24px rgba(168,85,247,0.35)"><div style="font-size:22px;margin-bottom:4px">➕</div><div style="font-size:13px;font-weight:800">معاملة جديدة</div><div style="font-size:11px;opacity:0.85">تقدمة/خصم/دفعة/مصروف</div></button>';
+  html += '</div>';
+  html += '<div class="vst">🕐 آخر المعاملات</div>';
+  html += '<div style="background:linear-gradient(135deg,#1a1230,#121028);border:1px solid rgba(155,77,255,0.2);border-radius:16px;padding:14px;margin-bottom:14px">' + txRows + '</div>';
+  html += '<div class="vst">🧾 آخر الطلبات المكتملة</div>';
+  html += '<div class="vlist">';
+  html +=   (completed.slice(0,8).map(function(o){
+          var date = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate().toLocaleDateString('ar-YE', {month:'short', day:'numeric'}) : '—';
+          var pay = esc((o.paymentMethod||o.payment||o.payMethod||'—').toString());
+          return '<div class="vcard" onclick="showOrderDetail(\'' + o.id + '\')">'
+            + '<div class="vrow"><div class="vid">#' + o.id.slice(-6) + '</div><div class="vtitle">' + esc(o.customerName || 'عميل') + '</div><div class="vtotal" style="color:#22c55e">' + fmt(amt(o.total)) + ' ر.ي</div></div>'
+            + '<div class="vmeta"><span>' + date + '</span><span>' + pay + '</span><span class="vbadge done">مكتمل</span></div>'
+            + '</div>';
+        }).join('') || '<div class="vempty"><div class="vempty-icon">💰</div><div class="vempty-txt">لا توجد طلبات مكتملة في هذه الفترة</div></div>');
+  html += '</div>';
+  return html;
 }
+
+window.__accSetPeriod = function(p){ window.__accPeriod = p; renderTab('accountant'); };
 
 // ═══ VIEW: قائمة المعاملات ═══
 window.accountantViewTransactions = async function(){
