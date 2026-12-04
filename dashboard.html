@@ -277,6 +277,10 @@ async function initAdminDashboard(){
     sessionStorage.removeItem('__dashLoop');
     __dashInitDone = true;
     state.user = user;
+    try {
+      state.userName = (userDoc.exists && (userDoc.data().name || userDoc.data().displayName)) ||
+        (adminDoc.exists && adminDoc.data().name) || user.displayName || '';
+    } catch(e) { state.userName = user.displayName || ''; }
     await loadAll();
     showMain();
     renderTab('home');
@@ -430,7 +434,7 @@ function renderHome(){
   return ''
     + '<div class="vwelcome">'
     +   '<div class="vw-greet">' + emoji + ' ' + greet + '</div>'
-    +   '<div class="vw-name">' + (user.displayName || (user.email||'').split('@')[0]) + '</div>'
+    +   '<div class="vw-name">' + (user.displayName || state.userName || 'المدير') + '</div>'
     +   '<div class="vw-sub">لوحة الإدارة العامة — نظرة سريعة على اليوم</div>'
     + '</div>'
     + '<div class="vst">📊 الإحصائيات</div>'
@@ -1109,7 +1113,7 @@ async function verifyPayment(orderId){
         method: order.bank || (order.payment && order.payment.method) || "",
         status: "confirmed",
         confirmedBy: state.user.uid,
-        confirmedByName: state.user.email || "",
+        confirmedByName: state.userName || state.user.displayName || "الإدارة",
         confirmedAt: firebase.firestore.FieldValue.serverTimestamp(),
         reference: "",
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -2456,10 +2460,10 @@ async function showTransactionsList(){
 
 function showProfile(){
   var u = state.user;
-  var initial = (u.displayName || u.email || '?').charAt(0).toUpperCase();
+  var initial = (u.displayName || state.userName || 'المدير').charAt(0).toUpperCase();
   var html = '<div style="text-align:center;padding:20px 0">'
     + '<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;color:#fff">' + initial + '</div>'
-    + '<div style="font-size:18px;font-weight:900;color:#fff">' + (u.displayName || (u.email||'').split('@')[0]) + '</div>'
+    + '<div style="font-size:18px;font-weight:900;color:#fff">' + (u.displayName || state.userName || 'المدير') + '</div>'
     + '<div style="font-size:12px;color:#a78bfa;margin-top:4px">' + (u.email||'') + '</div>'
     + '<div style="margin-top:16px;padding:12px;background:rgba(155,77,255,0.1);border-radius:12px"><div style="font-size:11px;color:#a78bfa">UID</div><div style="font-size:10px;color:#fff;font-family:monospace;word-break:break-all">' + u.uid + '</div></div>'
     + '</div>';

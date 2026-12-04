@@ -252,7 +252,7 @@ auth.onAuthStateChanged(async function(u){
       loginErr.textContent = '⛔ هذه الصفحة للمناديب فقط. دورك: ' + role;
       await auth.signOut(); return;
     }
-    var dn = (udoc.exists && udoc.data().name) ? udoc.data().name : (adoc.exists && adoc.data().name) ? adoc.data().name : u.email;
+    var dn = (udoc.exists && udoc.data().name) ? udoc.data().name : (adoc.exists && adoc.data().name) ? adoc.data().name : (u.displayName || 'المندوب');
     state.user = u; state.displayName = dn;
     userLabel.textContent = dn;
     loginScreen.classList.add('hidden'); app.classList.remove('hidden');

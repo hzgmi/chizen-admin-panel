@@ -216,8 +216,8 @@ auth.onAuthStateChanged(async function(u){
     if(!isBookingsManager){ await auth.signOut(); location.href='bookings-login.html'; return; }
     state.user = u;
     state.userData = Object.assign({}, adminData, userData);
-    document.getElementById('u-name').textContent = state.userData.name || u.email;
-    document.getElementById('u-avatar').textContent = (state.userData.name||u.email||'م').charAt(0);
+    document.getElementById('u-name').textContent = (state.userData && state.userData.name) || u.displayName || 'مدير الحجوزات';
+    document.getElementById('u-avatar').textContent = ((state.userData && state.userData.name) || u.displayName || 'م').charAt(0);
     var hr = new Date().getHours();
     document.getElementById('greet').textContent = hr<12?'☀️ صباح الخير':hr<17?'🌤️ مساء الخير':'🌙 مساء الخير';
     document.getElementById('greet-sub').textContent = 'مرحباً ' + ((state.userData.name||'').split(' ')[0] || '') + ' — إليك ملخص الحجوزات';
@@ -813,7 +813,7 @@ async function sendQuote(id){
       await db.collection('bookings').doc(id).update({
         status: 'confirmed',
         paymentVerified: {
-          by: state.user.email || state.user.uid,
+          by: (state.userData && state.userData.name) || state.user.displayName || state.user.uid,
           at: firebase.firestore.FieldValue.serverTimestamp()
         },
         confirmedAt: firebase.firestore.FieldValue.serverTimestamp()
