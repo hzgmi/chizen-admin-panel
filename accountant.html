@@ -20,7 +20,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(245,158,11,0.15) 0%,trans
 .acc-h-acts{display:flex;gap:6px}
 .acc-h-btn{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;font-family:inherit}
 
-.acc-tabs{position:sticky;top:60px;z-index:99;background:rgba(10,8,37,0.96);border-bottom:1px solid rgba(245,158,11,0.2);padding:10px 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.acc-tabs{position:sticky;top:60px;z-index:99;background:rgba(10,8,37,0.96);border-bottom:1px solid rgba(245,158,11,0.2);padding:10px 12px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}
 .acc-tabs::-webkit-scrollbar{display:none}
 .acc-tab{flex-shrink:0;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);color:#b8c0d8;padding:8px 14px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:800;white-space:nowrap}
 .acc-tab.active{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(245,158,11,0.4)}
@@ -273,7 +273,11 @@ function calcStats(){
 
 function renderTab(tab){
   state.activeTab = tab;
-  document.querySelectorAll('.acc-tab').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
+  document.querySelectorAll('.acc-tab').forEach(function(b){
+    var on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    if(on){ try{ b.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'}); }catch(e){} }
+  });
   state.charts.forEach(function(ch){ try{ ch.destroy(); }catch(e){} });
   state.charts = [];
   var c = document.getElementById('content');
