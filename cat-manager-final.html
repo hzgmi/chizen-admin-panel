@@ -1904,6 +1904,7 @@ function switchManagedCategory(cat){
   window.__CATEGORY__ = cat;
   console.log('[AUTH] switched managed category:', cat);
   try { loadSubcats(); } catch(e) { console.warn('[subcats]', e); }
+  try { fillSuppliers(); } catch(e) { console.warn('[suppliers]', e); }
   applyCategoryUI();
   try { renderSubcatSelect(); } catch(e) { console.warn('[subcat-select]', e); }
   loadProducts();
