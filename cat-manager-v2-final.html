@@ -343,8 +343,12 @@ function showError(msg) {
 
 async function loadUserData(user) {
   var udoc = await db.collection('users').doc(user.uid).get();
-  state.userData = udoc.exists ? udoc.data() : {};
-  state.cat = state.userData.category || state.userData.cat || null;
+  var adoc = await db.collection('admins').doc(user.uid).get();
+  state.userData = Object.assign({}, adoc.exists ? adoc.data() : {}, udoc.exists ? udoc.data() : {});
+  var role = state.userData.role;
+  var isSuper = role === 'super_admin' || role === 'superadmin';
+  state.isSuper = isSuper;
+  state.cat = state.userData.category || state.userData.cat || (isSuper ? 'electronics' : null);
   
   if (!state.cat) {
     var _mc = prompt('اختر رقم القسم: 1=fashion, 2=electronics, 3=perfume, 4=shoes'); var _map={'1':'fashion','2':'electronics','3':'perfume','4':'shoes'}; if(_mc && _map[_mc]) { state.cat = _map[_mc]; localStorage.setItem('chz_cat_manager_cat', state.cat); document.getElementById('catName').textContent = 'قسم: ' + catLabel(state.cat); return true; } else { document.getElementById('catName').textContent = '⚠️ لم يتم تعيين قسم'; }

@@ -247,14 +247,16 @@ auth.onAuthStateChanged(async function(u){
     var udoc = await db.collection('users').doc(u.uid).get();
     var role = udoc.exists ? (udoc.data().role || 'customer') : 'customer';
     var adoc = await db.collection('admins').doc(u.uid).get();
-    if(adoc.exists && adoc.data().role === 'delivery_mgr') role = 'delivery_mgr';
-    if(role !== 'delivery_mgr'){
-      loginErr.textContent = '⛔ هذه الصفحة للمناديب فقط. دورك: ' + role;
+    var adminRole = adoc.exists ? (adoc.data().role || '') : '';
+    if(adminRole === 'delivery_mgr') role = 'delivery_mgr';
+    var isSuper = adminRole === 'super_admin' || adminRole === 'superadmin' || role === 'super_admin';
+    if(role !== 'delivery_mgr' && !isSuper){
+      loginErr.textContent = '⛔ هذه الصفحة للمناديب فقط. دورك: ' + (adminRole || role);
       await auth.signOut(); return;
     }
     var dn = (udoc.exists && udoc.data().name) ? udoc.data().name : (adoc.exists && adoc.data().name) ? adoc.data().name : (u.displayName || 'المندوب');
-    state.user = u; state.displayName = dn;
-    userLabel.textContent = dn;
+    state.user = u; state.displayName = dn; state.isSuper = isSuper;
+    userLabel.textContent = dn + (isSuper ? ' (👑 مدير عام)' : '');
     loginScreen.classList.add('hidden'); app.classList.remove('hidden');
     startListening();
   } catch(e) {
@@ -271,7 +273,7 @@ function startListening(){
       var orders = [];
       snap.forEach(function(d){
         var o = d.data(); o.id = d.id;
-        if(!o.deliveryMgrId || o.deliveryMgrId === state.user.uid || o.fulfillmentStage === 'preparing'){
+        if(state.isSuper || !o.deliveryMgrId || o.deliveryMgrId === state.user.uid || o.fulfillmentStage === 'preparing'){
           orders.push(o);
         }
       });

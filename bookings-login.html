@@ -53,7 +53,8 @@ window.doLogin = async function(){
     var adoc = await db.collection('admins').doc(u.uid).get();
     var role = udoc.exists ? (udoc.data().role||'') : '';
     var adminRole = adoc.exists ? adoc.data().role : null;
-    if(adminRole === 'bookings_mgr' || role === 'bookings_mgr'){
+    var isSuper = adminRole === 'super_admin' || adminRole === 'superadmin' || role === 'super_admin';
+    if(adminRole === 'bookings_mgr' || role === 'bookings_mgr' || isSuper){
       btn.textContent = '✅ جاري التحويل...';
       setTimeout(function(){ location.href = 'bookings-manager.html'; }, 500);
     } else {
@@ -74,7 +75,8 @@ auth.onAuthStateChanged(async function(u){
     var adoc = await db.collection('admins').doc(u.uid).get();
     var userRole = udoc.exists ? (udoc.data().role||'') : '';
     var adminRole = adoc.exists ? (adoc.data().role||'') : '';
-    if(userRole === 'bookings_mgr' || adminRole === 'bookings_mgr')
+    var isSuper = adminRole === 'super_admin' || adminRole === 'superadmin' || userRole === 'super_admin';
+    if(userRole === 'bookings_mgr' || adminRole === 'bookings_mgr' || isSuper)
       location.href = 'bookings-manager.html';
   } catch(e){}
 });

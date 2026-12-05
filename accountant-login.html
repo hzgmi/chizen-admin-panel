@@ -69,10 +69,12 @@ btn.onclick = async function(){
     var udoc = await db.collection('users').doc(u.uid).get();
     var role = udoc.exists ? (udoc.data().role || 'customer') : 'customer';
     var adoc = await db.collection('admins').doc(u.uid).get();
-    if(adoc.exists && adoc.data().role === 'accountant') role = 'accountant';
-    if(role !== 'accountant'){
+    var adminRole = adoc.exists ? (adoc.data().role || '') : '';
+    if(adminRole === 'accountant') role = 'accountant';
+    var isSuper = adminRole === 'super_admin' || adminRole === 'superadmin' || role === 'super_admin';
+    if(role !== 'accountant' && !isSuper){
       await auth.signOut();
-      errEl.textContent = '⛔ هذا الحساب ليس محاسباً (دورك: ' + role + ')';
+      errEl.textContent = '⛔ هذا الحساب ليس محاسباً (دورك: ' + (adminRole || role) + ')';
       btn.disabled = false; btn.textContent = '🔐 دخول آمن';
       return;
     }
@@ -94,7 +96,10 @@ auth.onAuthStateChanged(async function(u){
   try {
     var udoc = await db.collection('users').doc(u.uid).get();
     var role = udoc.exists ? (udoc.data().role || '') : '';
-    if(role === 'accountant') location.href = 'accountant.html';
+    var adoc = await db.collection('admins').doc(u.uid).get();
+    var adminRole = adoc.exists ? (adoc.data().role || '') : '';
+    var isSuper = adminRole === 'super_admin' || adminRole === 'superadmin' || role === 'super_admin';
+    if(role === 'accountant' || isSuper) location.href = 'accountant.html';
   } catch(e){}
 });
 })();

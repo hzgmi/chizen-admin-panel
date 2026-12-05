@@ -213,7 +213,8 @@ auth.onAuthStateChanged(async function(u){
     var userData = udoc.exists ? udoc.data() : {};
     var adminData = adm.exists ? adm.data() : {};
     var isBookingsManager = userData.role === 'bookings_mgr' || adminData.role === 'bookings_mgr';
-    if(!isBookingsManager){ await auth.signOut(); location.href='bookings-login.html'; return; }
+    var isSuper = userData.role === 'super_admin' || adminData.role === 'super_admin' || adminData.role === 'superadmin';
+    if(!isBookingsManager && !isSuper){ await auth.signOut(); location.href='bookings-login.html'; return; }
     state.user = u;
     state.userData = Object.assign({}, adminData, userData);
     document.getElementById('u-name').textContent = (state.userData && state.userData.name) || u.displayName || 'مدير الحجوزات';
