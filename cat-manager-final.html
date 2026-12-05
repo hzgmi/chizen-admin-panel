@@ -631,6 +631,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       <h1>شيزن</h1>
       <span>لوحة مدير القسم</span>
       <span id="catName" style="display:inline-block;margin-top:4px;padding:3px 10px;border-radius:20px;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;font-size:11px;font-weight:800;">—</span>
+      <select id="catSwitch" onchange="switchManagedCategory(this.value)" style="display:none;margin-top:6px;padding:4px 10px;border-radius:20px;border:1px solid #c7d2fe;background:#fff;color:#1e293b;font-family:'Cairo',sans-serif;font-size:11px;font-weight:800;cursor:pointer;"></select>
     </div>
   </div>
   <div class="topbar-right">
@@ -1188,9 +1189,12 @@ auth.onAuthStateChanged(async function(user) {
     var adoc = await db.collection('admins').doc(user.uid).get();
     var adminData = adoc.exists ? adoc.data() : {};
 
-    // 🔒 التحقق من صلاحية مدير القسم
+    // 🔒 التحقق من صلاحية مدير القسم (أو المدير العام)
+    var isSuper = adminData.role === 'super_admin' || adminData.role === 'superadmin' ||
+                  userData.role === 'super_admin' || userData.role === 'superadmin';
     var isCatManager = adminData.role === 'cat_manager' || userData.role === 'cat_manager';
-    if (!isCatManager) {
+    window.__IS_SUPER__ = isSuper;
+    if (!isCatManager && !isSuper) {
       console.error('[AUTH] unauthorized role:', adminData.role || userData.role || '');
       await auth.signOut();
       window.location.replace('cat-login-new.html');
@@ -1205,6 +1209,9 @@ auth.onAuthStateChanged(async function(user) {
       || adminData.category
       || adminData.cat
       || null;
+
+    // المدير العام بلا قسم مُعيَّن: نبدأ بقسم افتراضي ويستطيع التبديل من الشريط العلوي
+    if (!cat && isSuper) cat = 'electronics';
 
     if (!cat) {
       console.error('[AUTH] no category assigned');
@@ -1874,6 +1881,34 @@ function applyCategoryUI(){
     var opt0 = sub.querySelector('option[value=""]');
     if (opt0) opt0.textContent = '— بدون قسم فرعي —';
   }
+  // المدير العام: مبدّل أقسام في الشريط العلوي
+  var sw = document.getElementById('catSwitch');
+  if (sw) {
+    if (window.__IS_SUPER__) {
+      var keys = ['electronics','fashion','clothing','shoes_bags','beauty','kids_sports','home','supermarket'];
+      sw.innerHTML = keys.map(function(k){
+        return '<option value="' + k + '"' + (resolveSubcatKey(state.cat) === k ? ' selected' : '') + '>' + (CAT_NAMES[k] || k) + '</option>';
+      }).join('');
+      sw.style.display = 'inline-block';
+      if (badge) badge.style.display = 'none';
+    } else {
+      sw.style.display = 'none';
+      if (badge) badge.style.display = 'inline-block';
+    }
+  }
+}
+
+function switchManagedCategory(cat){
+  if (!cat) return;
+  state.cat = cat;
+  window.__CATEGORY__ = cat;
+  console.log('[AUTH] switched managed category:', cat);
+  try { loadSubcats(); } catch(e) { console.warn('[subcats]', e); }
+  applyCategoryUI();
+  try { renderSubcatSelect(); } catch(e) { console.warn('[subcat-select]', e); }
+  loadProducts();
+  try { renderRecentProducts(); } catch(e) {}
+  try { updateStats(); } catch(e) {}
 }
 
 function updateStats(){
