@@ -322,6 +322,14 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
   font-size:11px;cursor:pointer;transition:.2s;color:var(--gray);min-width:42px}
 .size-btn.selected{background:linear-gradient(135deg,var(--primary),var(--primary-dark));
   color:white;border-color:var(--primary);box-shadow:0 3px 10px rgba(59,130,246,.3)}
+.variant-price-list{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.vp-row{display:flex;align-items:center;gap:8px;background:#f8fafc;border:1px solid var(--border);
+  border-radius:8px;padding:6px 8px}
+.vp-label{min-width:62px;font-size:11.5px;font-weight:800;color:#334155}
+.vp-input{flex:1;min-width:0;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;
+  font-size:11.5px;font-family:'Cairo',sans-serif;background:#fff}
+.vp-input:focus{outline:none;border-color:var(--primary)}
+.vp-unit{font-size:10.5px;font-weight:700;color:#64748b;white-space:nowrap}
 .color-input-row{display:grid;grid-template-columns:1fr 50px auto;gap:6px;
   align-items:end;margin-bottom:8px}
 .color-preview{width:38px;height:38px;border-radius:9px;border:2px solid var(--border);
@@ -969,7 +977,8 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
               <button type="button" class="size-btn" data-ram="12GB">12GB</button>
               <button type="button" class="size-btn" data-ram="16GB">16GB</button>
             </div>
-            <small style="color:#64748b; font-size:11px;">اختر ذاكرة الوصول (RAM) المتوفرة.</small>
+            <div class="variant-price-list" id="ramPrices"></div>
+            <small style="color:#64748b; font-size:11px;">اختر ذاكرة الوصول (RAM) المتوفرة. حدّد لكل ذاكرة <b>فرق السعر</b> بالريال اليمني (0 = نفس السعر الأساسي).</small>
           </div>
           <div class="form-field">
             <label>سعة التخزين (ROM)</label>
@@ -981,8 +990,19 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
               <button type="button" class="size-btn" data-storage="512GB">512GB</button>
               <button type="button" class="size-btn" data-storage="1TB">1TB</button>
             </div>
-            <small style="color:#64748b; font-size:11px;">اختر سعة التخزين (ROM) المتوفرة.</small>
+            <div class="variant-price-list" id="storagePrices"></div>
+            <small style="color:#64748b; font-size:11px;">اختر سعة التخزين (ROM) المتوفرة. حدّد لكل سعة <b>فرق السعر</b> بالريال اليمني (0 = نفس السعر الأساسي).</small>
           </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title"><span class="num">4c</span> أوزان السوبر ماركت (1 - 50 كجم)</div>
+          <div class="form-field">
+            <label>اختر الأوزان المتوفرة</label>
+            <div class="sizes-grid" id="weightGrid"></div>
+            <small style="color:#64748b; font-size:11px;">عند اختيار وزن، حدّد <b>سعره الكامل</b> بالريال اليمني وصورته. عند نقر العميل على الوزن يتغيّر السعر والصورة تلقائياً (مثل نظام الألوان).</small>
+          </div>
+          <div class="variant-price-list" id="weightPrices"></div>
         </div>
 
         <div class="form-section">
@@ -1218,6 +1238,11 @@ const state = {
   selectedKidSizes: [],
   selectedRams: [],
   selectedStorages: [],
+  ramPrices: {},
+  storagePrices: {},
+  selectedWeights: [],
+  weightData: {},
+  weightImages: {},
   colors: [],
   images: [],
   editingProductId: null,
@@ -2796,6 +2821,25 @@ function editProduct(id){
       </div>
     </div>
     <div class="form-section">
+      <div class="form-section-title"><span class="num">3.5</span> الأسعار حسب الخيار (RAM / ROM / الوزن)</div>
+      <div class="form-field">
+        <label>ذاكرة الوصول (RAM) — فرق السعر (ر.ي)</label>
+        <div class="sizes-grid" id="ep-ramGrid"></div>
+        <div class="variant-price-list" id="ep-ramPrices"></div>
+      </div>
+      <div class="form-field">
+        <label>سعة التخزين (ROM) — فرق السعر (ر.ي)</label>
+        <div class="sizes-grid" id="ep-storageGrid"></div>
+        <div class="variant-price-list" id="ep-storagePrices"></div>
+      </div>
+      <div class="form-field">
+        <label>الأوزان (كجم) — السعر الكامل (ر.ي) + الصورة</label>
+        <div class="sizes-grid" id="ep-weightGrid"></div>
+        <div class="variant-price-list" id="ep-weightPrices"></div>
+      </div>
+      <small style="color:#64748b; font-size:11px;">RAM/ROM: السعر يُضاف إلى سعر المنتج الأساسي. الوزن: السعر الكامل للوزن المختار. اتركه فارغاً إن لم تحتج الخيار.</small>
+    </div>
+    <div class="form-section">
       <div class="form-section-title"><span class="num">4</span> خيارات</div>
       <div class="checkbox-group">
         <div class="checkbox-item">
@@ -2853,7 +2897,37 @@ function editProduct(id){
   </div>
   `;
 
-  
+  // ═══ محررات الخيارات داخل نافذة التعديل ═══
+  (function initEditVariants(){
+    var ramsNorm = normalizeOptionList(p.ramOptions || p.ram || []);
+    var storNorm = normalizeOptionList(p.storageOptions || p.storage || []);
+    var ramSel = ramsNorm.map(function(o){ return o.value; });
+    var ramPr = {}; ramsNorm.forEach(function(o){ ramPr[o.value] = o.price; });
+    var stSel = storNorm.map(function(o){ return o.value; });
+    var stPr = {}; storNorm.forEach(function(o){ stPr[o.value] = o.price; });
+    var wSel = [], wPr = {}, wImg = {};
+    (p.weightOptions || []).forEach(function(o){
+      if (!o) return;
+      var key = (o && typeof o === 'object') ? String(o.kg != null ? o.kg : (o.value || o.label || '')) : String(o);
+      key = key.replace(/[^0-9.]/g, '');
+      if (!key) return;
+      wSel.push(key);
+      if (o && typeof o === 'object') {
+        wPr[key] = Number(o.price || 0) || 0;
+        wImg[key] = o.image || '';
+      }
+    });
+    var imgFn = function(){ return (p.images || []).filter(Boolean); };
+    var ramEditor = createVariantEditor({ gridId:'ep-ramGrid', listId:'ep-ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:ramSel, prices:ramPr, imageUrls:imgFn });
+    var stEditor = createVariantEditor({ gridId:'ep-storageGrid', listId:'ep-storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:stSel, prices:stPr, imageUrls:imgFn });
+    var wEditor = createVariantEditor({ gridId:'ep-weightGrid', listId:'ep-weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:wSel, prices:wPr, images:wImg, imageUrls:imgFn });
+    window.__epVariants = {
+      ram: { selected: ramSel, prices: ramPr, editor: ramEditor },
+      storage: { selected: stSel, prices: stPr, editor: stEditor },
+      weight: { selected: wSel, prices: wPr, images: wImg, editor: wEditor }
+    };
+  })();
+
   setTimeout(function(){
     var chk = document.getElementById('ep-flash-enabled');
     var box = document.getElementById('ep-flash-fields');
@@ -2929,6 +3003,17 @@ function saveProductEdit(){
   p.flashPrice = parseFloat(document.getElementById('ep-flash-price')?.value) || null;
   p.flashStock = parseInt(document.getElementById('ep-flash-stock')?.value) || null;
   p.flashEndsAt = document.getElementById('ep-flash-ends')?.value || null;
+
+  // حفظ أسعار الخيارات (RAM / ROM / الوزن)
+  var ev = window.__epVariants;
+  if (ev) {
+    ['ram','storage','weight'].forEach(function(k){ if (ev[k] && ev[k].editor) ev[k].editor.sync(); });
+    p.ramOptions = (ev.ram.selected || []).map(function(v){ return { value: v, price: Number(ev.ram.prices[v]) || 0 }; });
+    p.storageOptions = (ev.storage.selected || []).map(function(v){ return { value: v, price: Number(ev.storage.prices[v]) || 0 }; });
+    p.weightOptions = (ev.weight.selected || []).slice().sort(function(a,b){ return Number(a) - Number(b); }).map(function(kg){
+      return { kg: Number(kg), label: kg + ' كجم', price: Number(ev.weight.prices[kg]) || 0, image: (ev.weight.images && ev.weight.images[kg]) || '' };
+    });
+  }
 
   addNotif('info', 'تعديل منتج', 'تم تعديل "' + p.name + '"');
   db.collection('products').doc(id).update(p).then(function() {
@@ -3057,31 +3142,111 @@ document.querySelectorAll('[data-kid-size]').forEach(btn => {
   });
 });
 
-// ذاكرة وسعة التخزين (RAM/ROM) — toggles
-document.querySelectorAll('[data-ram]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const ram = btn.dataset.ram;
-    btn.classList.toggle('selected');
-    if (!state.selectedRams) state.selectedRams = [];
-    if (state.selectedRams.includes(ram)) {
-      state.selectedRams = state.selectedRams.filter(x => x !== ram);
-    } else {
-      state.selectedRams.push(ram);
+// ═══ محرر الخيارات القابلة للتسعير (RAM / ROM / الوزن) ═══
+var VARIANT_VALUES = {
+  ram: ['2GB','3GB','4GB','6GB','8GB','12GB','16GB'],
+  storage: ['32GB','64GB','128GB','256GB','512GB','1TB'],
+  weight: (function(){ var a=[]; for(var i=1;i<=50;i++) a.push(String(i)); return a; })()
+};
+
+function normalizeOptionList(arr) {
+  // يقبل ['8GB'] أو [{value:'8GB', price:1000}]
+  return (arr || []).map(function(o){
+    if (o && typeof o === 'object') {
+      return { value: String(o.value || o.label || o.kg || ''), price: Number(o.price || o.priceYER || 0) || 0 };
     }
+    return { value: String(o), price: 0 };
+  }).filter(function(o){ return o.value; });
+}
+
+function createVariantEditor(cfg) {
+  var grid = document.getElementById(cfg.gridId);
+  var list = document.getElementById(cfg.listId);
+  if (!grid || !list) return null;
+  if (!cfg.selected) cfg.selected = [];
+  if (!cfg.prices) cfg.prices = {};
+
+  function syncInputs() {
+    list.querySelectorAll('input[data-vp]').forEach(function(inp){
+      cfg.prices[inp.getAttribute('data-vp')] = parseFloat(inp.value) || 0;
+    });
+    list.querySelectorAll('select[data-vimg]').forEach(function(sel){
+      if (!cfg.images) cfg.images = {};
+      cfg.images[sel.getAttribute('data-vimg')] = sel.value || '';
+    });
+  }
+
+  function renderGrid() {
+    var allValues = cfg.values.slice();
+    cfg.selected.forEach(function(v){ if (allValues.indexOf(v) === -1) allValues.push(v); });
+    grid.innerHTML = allValues.map(function(v){
+      var on = cfg.selected.indexOf(v) !== -1;
+      var label = cfg.kind === 'weight' ? v + ' كجم' : v;
+      return '<button type="button" class="size-btn' + (on ? ' selected' : '') + '" data-v="' + chzEsc(v) + '">' + chzEsc(label) + '</button>';
+    }).join('');
+    grid.querySelectorAll('[data-v]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        syncInputs();
+        var v = btn.getAttribute('data-v');
+        var i = cfg.selected.indexOf(v);
+        if (i === -1) cfg.selected.push(v); else cfg.selected.splice(i, 1);
+        renderGrid();
+        renderList();
+      });
+    });
+  }
+
+  function renderList() {
+    var sel = cfg.selected.slice().sort(function(a,b){
+      var na = parseFloat(a), nb = parseFloat(b);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a).localeCompare(String(b));
+    });
+    if (!sel.length) { list.innerHTML = ''; return; }
+    var imgUrls = (typeof cfg.imageUrls === 'function') ? cfg.imageUrls() : [];
+    list.innerHTML = sel.map(function(v){
+      var val = (cfg.prices[v] != null) ? cfg.prices[v] : '';
+      var label = cfg.kind === 'weight' ? v + ' كجم' : v;
+      var html = '<div class="vp-row"><span class="vp-label">' + chzEsc(label) + '</span>' +
+        '<input type="number" class="vp-input" data-vp="' + chzEsc(v) + '" min="0" step="1" value="' + chzEsc(val) + '" placeholder="' + (cfg.kind === 'weight' ? 'السعر (ر.ي)' : 'فرق السعر (ر.ي)') + '">' +
+        '<span class="vp-unit">ر.ي</span>';
+      if (cfg.kind === 'weight') {
+        var cur = (cfg.images && cfg.images[v]) || '';
+        html += '<select class="vp-input" data-vimg="' + chzEsc(v) + '">' +
+          '<option value="">— نفس صورة المنتج —</option>' +
+          imgUrls.map(function(u, idx){
+            return '<option value="' + chzEsc(u) + '"' + (cur === u ? ' selected' : '') + '>صورة ' + (idx + 1) + '</option>';
+          }).join('') +
+        '</select>';
+      }
+      html += '</div>';
+      return html;
+    }).join('');
+  }
+
+  renderGrid();
+  renderList();
+  return { sync: syncInputs, refresh: function(){ renderGrid(); renderList(); }, renderList: renderList };
+}
+
+// محررات نموذج الإضافة
+var addVariantEditors = null;
+function initAddVariantEditors() {
+  var imgFn = function(){ return (state.images || []).map(function(i){ return i.url || i.data; }).filter(Boolean); };
+  addVariantEditors = {
+    ram: createVariantEditor({ gridId:'ramGrid', listId:'ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:state.selectedRams, prices:state.ramPrices, imageUrls:imgFn }),
+    storage: createVariantEditor({ gridId:'storageGrid', listId:'storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:state.selectedStorages, prices:state.storagePrices, imageUrls:imgFn }),
+    weight: createVariantEditor({ gridId:'weightGrid', listId:'weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:state.selectedWeights, prices:state.weightData, images:state.weightImages, imageUrls:imgFn })
+  };
+}
+
+function syncAddVariantEditors() {
+  if (!addVariantEditors) return;
+  ['ram','storage','weight'].forEach(function(k){
+    if (addVariantEditors[k]) addVariantEditors[k].sync();
   });
-});
-document.querySelectorAll('[data-storage]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const st = btn.dataset.storage;
-    btn.classList.toggle('selected');
-    if (!state.selectedStorages) state.selectedStorages = [];
-    if (state.selectedStorages.includes(st)) {
-      state.selectedStorages = state.selectedStorages.filter(x => x !== st);
-    } else {
-      state.selectedStorages.push(st);
-    }
-  });
-});
+}
+
 
 function addColor(){
   const name = document.getElementById('color-name').value.trim();
@@ -3217,7 +3382,14 @@ function removeImage(index){
 function renderImages(){
   const preview = document.getElementById('pf-images-preview');
   if (!preview) return;
-  if (state.images.length === 0) { preview.innerHTML = ''; return; }
+  if (state.images.length === 0) {
+    preview.innerHTML = '';
+    if (typeof addVariantEditors !== 'undefined' && addVariantEditors && addVariantEditors.weight) {
+      addVariantEditors.weight.sync();
+      addVariantEditors.weight.renderList();
+    }
+    return;
+  }
   preview.innerHTML = state.images.map((img, i) => {
     var src = img.url || img.data || '';
     var colorBtn = '<button type="button" class="stage2-color-btn" onclick="openColorPicker(' + i + ')" style="position:absolute;bottom:6px;left:6px;padding:4px 8px;border-radius:12px;border:1px solid rgba(255,255,255,0.3);background:rgba(15,23,42,0.85);color:#fff;font-size:10px;font-weight:700;cursor:pointer;z-index:5;">🎨 لون</button>';
@@ -3233,6 +3405,10 @@ function renderImages(){
       colorBtn +
       '</div>';
   }).join('');
+  if (typeof addVariantEditors !== 'undefined' && addVariantEditors && addVariantEditors.weight) {
+    addVariantEditors.weight.sync();
+    addVariantEditors.weight.renderList();
+  }
 }
 
 var PREDEFINED_COLORS = [
@@ -3337,6 +3513,9 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
   if(isNaN(stock) || stock < 0){ showToast('⚠️ المخزون مطلوب', 'error'); return; }
   if(state.images.length === 0){ showToast('⚠️ ارفع صورة', 'error'); return; }
 
+  // مزامنة أسعار الخيارات من الحقول قبل الحفظ
+  syncAddVariantEditors();
+
   // ═══ حساب الأسعار المحولة (YER / SAR / USD) ═══
   var rates = state.exchangeRates || { YER: 1, SAR: 135, USD: 505 };
   var priceYER = price;
@@ -3377,8 +3556,11 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
     sizes: [...state.selectedSizes],
     shoeSizes: [...(state.selectedShoeSizes || [])],
     kidSizes: [...(state.selectedKidSizes || [])],
-    ramOptions: [...(state.selectedRams || [])],
-    storageOptions: [...(state.selectedStorages || [])],
+    ramOptions: (state.selectedRams || []).map(function(v){ return { value: v, price: Number(state.ramPrices[v]) || 0 }; }),
+    storageOptions: (state.selectedStorages || []).map(function(v){ return { value: v, price: Number(state.storagePrices[v]) || 0 }; }),
+    weightOptions: (state.selectedWeights || []).slice().sort(function(a,b){ return Number(a) - Number(b); }).map(function(kg){
+      return { kg: Number(kg), label: kg + ' كجم', price: Number(state.weightData[kg]) || 0, image: (state.weightImages && state.weightImages[kg]) || '' };
+    }),
     boxes: parseInt(document.getElementById('pf-boxes')?.value) || 1,
     saleType: document.getElementById('pf-sale-type')?.value || 'box_only',
     colors: [...state.colors],
@@ -3762,13 +3944,25 @@ function resetForm(){
   state.selectedSizes = [];
   state.selectedShoeSizes = [];
   state.selectedKidSizes = [];
-  state.selectedRams = [];
-  state.selectedStorages = [];
+  if (state.selectedRams) state.selectedRams.length = 0;
+  if (state.selectedStorages) state.selectedStorages.length = 0;
+  if (state.selectedWeights) state.selectedWeights.length = 0;
+  state.ramPrices = state.ramPrices || {};
+  state.storagePrices = state.storagePrices || {};
+  state.weightData = state.weightData || {};
+  state.weightImages = state.weightImages || {};
+  Object.keys(state.ramPrices).forEach(function(k){ delete state.ramPrices[k]; });
+  Object.keys(state.storagePrices).forEach(function(k){ delete state.storagePrices[k]; });
+  Object.keys(state.weightData).forEach(function(k){ delete state.weightData[k]; });
+  Object.keys(state.weightImages).forEach(function(k){ delete state.weightImages[k]; });
   state.colors = [];
   state.images = [];
   var addonsList = document.getElementById('pf-addons-list');
   if (addonsList) addonsList.innerHTML = '';
   document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('selected'));
+  if (typeof addVariantEditors !== 'undefined' && addVariantEditors) {
+    ['ram','storage','weight'].forEach(function(k){ if (addVariantEditors[k]) addVariantEditors[k].refresh(); });
+  }
   renderColors(); renderImages(); calcProfit(); calculateAutoRates(); renderRecentProducts();
 }
 
@@ -3891,6 +4085,7 @@ function logout(){
 
 // ═══ التهيئة ═══
 renderColors();
+initAddVariantEditors();
 calculateAutoRates();
 
 // ربط onAuthReady — يُستدعى من onAuthStateChanged
