@@ -1257,6 +1257,16 @@ function chzEsc(v) {
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
   });
 }
+function chzItemSpecsText(item) {
+  if (!item) return '';
+  var parts = [];
+  if (item.size) parts.push('📏 ' + item.size);
+  if (item.color) parts.push('🎨 ' + (typeof item.color === 'object' ? (item.color.name || item.color.hex || '') : item.color));
+  if (item.ram) parts.push('🧠 ' + item.ram);
+  if (item.storage) parts.push('💾 ' + item.storage);
+  if (item.weight) parts.push('⚖️ ' + item.weight);
+  return parts.join(' • ');
+}
 function chzMillis(v) {
   if (!v) return 0;
   if (typeof v === 'number') return v;
@@ -2110,7 +2120,10 @@ function notifyCustomerUnavailable(orderId){
     okItems.forEach(function(item, idx) {
       msg += '   ' + (idx+1) + '. ' + (item.name || 'منتج');
       if (item.brand) msg += ' (' + item.brand + ')';
-      msg += ' — الكمية: ' + (item.qty || 1) + '\n';
+      msg += ' — الكمية: ' + (item.qty || 1);
+      var _sp = chzItemSpecsText(item);
+      if (_sp) msg += ' — ' + _sp;
+      msg += '\n';
     });
     msg += '\n';
   }
@@ -2119,7 +2132,10 @@ function notifyCustomerUnavailable(orderId){
   noItems.forEach(function(item, idx) {
     msg += '   ' + (idx+1) + '. ' + (item.name || 'منتج');
     if (item.brand) msg += ' (' + item.brand + ')';
-    msg += ' — الكمية المطلوبة: ' + (item.qty || 1) + '\n';
+    msg += ' — الكمية المطلوبة: ' + (item.qty || 1);
+    var _sp = chzItemSpecsText(item);
+    if (_sp) msg += ' — ' + _sp;
+    msg += '\n';
   });
   msg += '\n';
 
@@ -2280,6 +2296,9 @@ function viewOrderItems(orderId){
           '<span class="item-chip">🔢 × ' + chzEsc(item.qty || 1) + '</span>' +
           (item.size ? '<span class="item-chip">📏 ' + chzEsc(item.size) + '</span>' : '') +
           (item.color ? '<span class="item-chip">🎨 ' + chzEsc(typeof item.color === 'object' ? (item.color.name || item.color.hex || '') : item.color) + '</span>' : '') +
+          (item.ram ? '<span class="item-chip">🧠 ' + chzEsc(item.ram) + '</span>' : '') +
+          (item.storage ? '<span class="item-chip">💾 ' + chzEsc(item.storage) + '</span>' : '') +
+          (item.weight ? '<span class="item-chip">⚖️ ' + chzEsc(item.weight) + '</span>' : '') +
         '</div>' +
       '</div>' +
       '<div class="item-status">' +
@@ -2502,6 +2521,8 @@ function sendBulkToSupplier(supplierId){
       if (item.brand) msg += '      🏷️ ' + item.brand + '\n';
       msg += '      🔢 الكمية: ' + (item.qty || 1) + '\n';
       msg += '      💰 السعر: ' + (item.price || 0) + ' ر.س\n';
+      var _sp = chzItemSpecsText(item);
+      if (_sp) msg += '      ' + _sp + '\n';
     });
     msg += '\n';
   });
@@ -2552,7 +2573,10 @@ function sendToSupplier(orderId, supplierId){
     msg += (idx+1) + '. ' + (item.name || 'منتج') + '\n';
     if(item.brand) msg += '   🏷️ ' + item.brand + '\n';
     msg += '   🔢 الكمية: ' + (item.qty || 1) + '\n';
-    msg += '   💰 السعر: ' + (item.price || 0) + ' ر.س\n\n';
+    msg += '   💰 السعر: ' + (item.price || 0) + ' ر.س\n';
+    var _sp2 = chzItemSpecsText(item);
+    if (_sp2) msg += '   ' + _sp2 + '\n';
+    msg += '\n';
   });
 
   msg += '──────────────\n';
