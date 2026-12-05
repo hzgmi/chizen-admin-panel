@@ -2918,7 +2918,11 @@ function editProduct(id){
         wImg[key] = o.image || '';
       }
     });
-    var imgFn = function(){ return (p.images || []).filter(Boolean); };
+    var imgFn = function(){
+      var arr = (p.images || []).slice();
+      if (p.img && arr.indexOf(p.img) === -1) arr.unshift(p.img);
+      return arr.filter(Boolean);
+    };
     var ramEditor = createVariantEditor({ gridId:'ep-ramGrid', listId:'ep-ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:ramSel, prices:ramPr, imageUrls:imgFn });
     var stEditor = createVariantEditor({ gridId:'ep-storageGrid', listId:'ep-storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:stSel, prices:stPr, imageUrls:imgFn });
     var wEditor = createVariantEditor({ gridId:'ep-weightGrid', listId:'ep-weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:wSel, prices:wPr, images:wImg, imageUrls:imgFn });
