@@ -186,14 +186,13 @@ async function doLogin() {
     var roleInfo = await getUserRole(user.uid);
     console.log('[LOGIN] role:', roleInfo);
 
-    // 2) منع super_admin / delivery_mgr / accountant / bookings_mgr / customer
-    if (roleInfo.role !== 'cat_manager') {
+    // 2) السماح لمدير القسم والمدير العام (المدير العام يختار القسم من داخل اللوحة)
+    var isSuperRole = (roleInfo.role === 'super_admin' || roleInfo.role === 'superadmin');
+    if (roleInfo.role !== 'cat_manager' && !isSuperRole) {
       await auth.signOut();
       btn.disabled = false;
       btn.textContent = '🔐 تسجيل الدخول';
-      if (roleInfo.role === 'super_admin' || roleInfo.role === 'superadmin') {
-        showError('❌ هذا الحساب مدير عام — استخدم لوحة الإدارة العامة');
-      } else if (roleInfo.role === 'delivery_mgr') {
+      if (roleInfo.role === 'delivery_mgr') {
         showError('❌ هذا الحساب مندوب توصيل — استخدم لوحة المندوب');
       } else if (roleInfo.role === 'accountant') {
         showError('❌ هذا الحساب محاسب — استخدم لوحة المحاسب');
@@ -207,8 +206,8 @@ async function doLogin() {
       return;
     }
 
-    // 3) التحقق من category
-    if (!roleInfo.category) {
+    // 3) التحقق من category (المدير العام لا يحتاج قسم مُعيَّن)
+    if (!roleInfo.category && !isSuperRole) {
       await auth.signOut();
       btn.disabled = false;
       btn.textContent = '🔐 تسجيل الدخول';
@@ -217,7 +216,7 @@ async function doLogin() {
     }
 
     // 4) نجاح
-    showSuccess('✅ مرحباً — القسم: ' + roleInfo.category);
+    showSuccess(isSuperRole ? '✅ مرحباً — مدير عام (جميع الأقسام)' : '✅ مرحباً — القسم: ' + roleInfo.category);
     console.log('[LOGIN] ✓ cat_manager, redirecting to cat-manager-final.html');
     setTimeout(function() {
       window.location.href = 'cat-manager-final.html';
@@ -254,8 +253,8 @@ auth.onAuthStateChanged(async function(user) {
     var roleInfo = await getUserRole(user.uid);
     console.log('[AUTH-STATE] role:', roleInfo);
 
-    if (roleInfo.role === 'cat_manager' && roleInfo.category) {
-      console.log('[AUTH-STATE] ✓ cat_manager — redirecting');
+    if ((roleInfo.role === 'cat_manager' && roleInfo.category) || roleInfo.role === 'super_admin' || roleInfo.role === 'superadmin') {
+      console.log('[AUTH-STATE] ✓ allowed role — redirecting');
       window.location.href = 'cat-manager-final.html';
     } else {
       // أي دور آخر → خروج صامت (لا توجيه)
