@@ -331,7 +331,7 @@ async function loadAll(){
   state.ordersLastDoc = (ordersSnap.docs && ordersSnap.docs.length > 0) ? ordersSnap.docs[ordersSnap.docs.length - 1] : null;
   state.hasMoreOrders = (ordersSnap.docs && ordersSnap.docs.length === 200);
   state.products = mapDocs(safeGet(1, {docs:[]}));
-  state.users = mapDocs(safeGet(2, {docs:[]}));
+  state.users = mapDocs(safeGet(2, {docs:[]})).filter(function(u){ return !isGuestUserDoc(u); });
   state.bookings = mapDocs(safeGet(3, {docs:[]}));
   state.listings = mapDocs(safeGet(4, {docs:[]}));
   state.payments = mapDocs(safeGet(5, {docs:[]}));
@@ -561,6 +561,16 @@ function showOrderDetail(orderId){
 }
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+// مستند الزائر المجهول (بدون بريد أو جوال ودوره عميل) لا يُحتسب ضمن العملاء
+function isGuestUserDoc(u){
+  if(!u) return true;
+  var hasContact = !!(String(u.email||'').trim() || String(u.phone||'').trim());
+  if(hasContact) return false;
+  var role = u.role || 'customer';
+  if(role !== 'customer') return false;
+  return true;
+}
 
 // يُنتج وسيط JS آمن لاستخدامه داخل onclick="..." (علامات اقتباس مفردة + تهريب)
 function jsArg(v){
@@ -3515,7 +3525,7 @@ async function showNotificationManager(){
     ]);
     
     var notifs = notifsSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); });
-    var users = usersSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); });
+    var users = usersSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); }).filter(function(u){ return !isGuestUserDoc(u); });
     var usersMap = {};
     users.forEach(function(u){ usersMap[u.id] = u.name || u.email || 'مستخدم'; });
     
@@ -3826,7 +3836,7 @@ async function showNotificationManager(){
     ]);
     
     var notifs = notifsSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); });
-    var users = usersSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); });
+    var users = usersSnap.docs.map(function(d){ return Object.assign({}, d.data(), {id: d.id}); }).filter(function(u){ return !isGuestUserDoc(u); });
     var usersMap = {};
     users.forEach(function(u){ usersMap[u.id] = u.name || u.email || 'مستخدم'; });
     
