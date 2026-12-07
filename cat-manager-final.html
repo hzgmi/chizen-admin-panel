@@ -2466,17 +2466,18 @@ function toggleItemStatus(orderId, itemIndex){
   else newStatus = 'pending';
   item.status = newStatus;
 
-  // حفظ في Firestore (نحدّث items كاملة)
+  // حفظ في Firestore — لكل قسم أصنافه فقط داخل categories
   var updateData = {};
-  if (Array.isArray(order.items) && order.items.length) {
-    updateData.items = order.items;
-  } else if (order.categories && typeof order.categories === 'object') {
-    // نحدّث داخل categories
-    for (var k in order.categories) {
-      if (order.categories[k] && order.categories[k].items && (k === state.cat || k.indexOf(state.cat) !== -1)) {
+  var mineKeys = myCategoryKeys(order);
+  if (mineKeys.length) {
+    mineKeys.forEach(function(k) {
+      if (order.categories && order.categories[k] && Array.isArray(order.categories[k].items)) {
         updateData['categories.' + k + '.items'] = order.categories[k].items;
       }
-    }
+    });
+  }
+  if (!Object.keys(updateData).length && Array.isArray(order.items) && order.items.length) {
+    updateData.items = order.items;
   }
   updateData.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
 
