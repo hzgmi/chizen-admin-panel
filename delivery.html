@@ -343,7 +343,7 @@ function deptConfirmed(o, key){
 }
 function allDeptsConfirmed(o){
   var keys = deptKeys(o);
-  if(!keys.length) return true; // طلب قديم بدون تقسيم أقسام
+  if(!keys.length) return !o || o.fulfillmentStage !== 'awaiting_categories'; // طلب قديم بانتظار التأكيد
   return keys.every(function(k){ return deptConfirmed(o, k); });
 }
 
@@ -434,7 +434,7 @@ function renderOrder(o){
     // مهمة ظاهرة لكنها غير مكتملة — نعرض من أكد ومن لم يؤكد
     actionsHtml = '<div style="text-align:center;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px;font-size:12px;font-weight:800;line-height:1.7">' +
       '⏳ لم تؤكد كل الأقسام بعد — لا يمكن قبول المهمة الآن<br>' +
-      'بانتظار: ' + esc(pendingDepts.map(deptName).join('، ') || '—') + '</div>';
+      'بانتظار: ' + esc(pendingDepts.map(deptName).join('، ') || 'الأقسام') + '</div>';
   } else if(!o.deliveryMgrId && (stage === 'preparing' || stage === 'awaiting_categories' || stage === 'ready_for_pickup')){
     actionsHtml = '<button class="action-btn btn-accept" data-action="accept" data-id="' + o.id + '">🎯 قبول المهمة</button>';
   } else if(isMine && (stage === 'ready_for_pickup' || stage === 'preparing')){

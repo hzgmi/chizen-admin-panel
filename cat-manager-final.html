@@ -1404,6 +1404,7 @@ function renderBrands() {
 }
 
 let products = [];
+let allProductsById = {};
 let orders = [];
 let notifications = [];
 
@@ -1593,6 +1594,14 @@ async function loadOrders() {
         }
       }
 
+      // 6) طلبات قديمة/حالية بدون خريطة أقسام — نطابق حسب قسم المنتجات
+      if (!hasMyCat && Array.isArray(x.items) && x.items.length) {
+        for (var ii = 0; ii < x.items.length; ii++) {
+          var ic = itemCategory(x.items[ii]);
+          if (ic && sameCatGroup(ic, cat)) { hasMyCat = true; break; }
+        }
+      }
+
       if (hasMyCat) { orders.push(x); matched++; }
     });
 
@@ -1628,9 +1637,11 @@ async function loadProducts() {
     console.log('[FIRESTORE] products raw:', snap.size, '| cat:', cat);
 
     products = [];
+    allProductsById = {};
     snap.forEach(function(d) {
       var x = d.data(); x.id = d.id;
       chzNormalizeProduct(x);
+      allProductsById[x.id] = x;
       var hasMyCat = false;
 
       if (sameCatGroup(x.category, cat)) hasMyCat = true;
@@ -1646,6 +1657,7 @@ async function loadProducts() {
     console.log('[FIRESTORE] products loaded:', products.length, '/', snap.size, 'total (filtered to cat:', cat, ')');
     renderProducts();
     updateStats();
+    try { if (orders && orders.length) renderOrders(); } catch(e) { console.warn('[renderOrders after products]', e); }
     try { renderSubcatSelect(); } catch(e) {}
     console.log("[products] cat:", cat, "fetched:", snap.size, "matched:", products.length);
   } catch(e) {
@@ -1748,17 +1760,17 @@ async function initPanel(user, cat) {
     setProgress(30);
   } catch(e) { console.warn('[INIT] suppliers/rates:', e); }
 
-  // 2) orders (سريع) → 50%
-  try {
-    await chzStep('orders', loadOrders(), 12000);
-    setProgress(55);
-  } catch(e) { console.warn('[INIT] orders:', e); }
-
-  // 3) products → 80%
+  // 2) products أولاً (حتى تُعزل أصناف الطلبات القديمة بشكل صحيح) → 50%
   try {
     await chzStep('products', loadProducts(), 12000);
-    setProgress(85);
+    setProgress(50);
   } catch(e) { console.warn('[INIT] products:', e); }
+
+  // 3) orders → 85%
+  try {
+    await chzStep('orders', loadOrders(), 12000);
+    setProgress(85);
+  } catch(e) { console.warn('[INIT] orders:', e); }
   try { renderRecentProducts(); } catch(e) { console.warn('[recent]', e); }
 
   // 4) إخفاء الشريط فوراً (لا ننتظر notifications)
@@ -2221,9 +2233,16 @@ function approveOrder(id){
 
   var allKeys = allCategoryKeys(order);
   var isLegacy = allKeys.length === 0;
+  var derived = null, derivedKeys = [];
+  if (isLegacy) {
+    derived = derivedCategoryGroups(order);
+    derivedKeys = Object.keys(derived);
+  }
   var mine = myCategoryKeys(order);
-  if (!mine.length && isLegacy) mine = [state.cat];
-  if (!mine.length && !isLegacy) {
+  if (!mine.length && derivedKeys.length) {
+    mine = derivedKeys.filter(function(k) { return sameCatGroup(k, state.cat); });
+  }
+  if (!mine.length) {
     showToast('⚠️ لا توجد منتجات لقسمك في هذا الطلب', 'error');
     return;
   }
@@ -2238,7 +2257,25 @@ function approveOrder(id){
     var states = {};
     allKeys.forEach(function(k) { states[k] = categoryState(order, k); });
 
-    if (!isLegacy) {
+    if (derived && derivedKeys.length) {
+      // طلب قديم: ننشئ خريطة الأقسام من أصنافه لتصبح معزولة لكل قسم
+      derivedKeys.forEach(function(k) {
+        var isMine = mine.indexOf(k) !== -1;
+        var wasConfirmed = categoryConfirmed(order, k);
+        var confirmed = isMine || wasConfirmed;
+        var existingGroup = order.categories && order.categories[k];
+        states[k] = confirmed ? 'confirmed' : 'pending';
+        if (!existingGroup || !Array.isArray(existingGroup.items) || !existingGroup.items.length) {
+          updates['categories.' + k + '.items'] = derived[k].items;
+          updates['categories.' + k + '.subtotal'] = derived[k].subtotal;
+          updates['categories.' + k + '.note'] = '';
+        }
+        updates['categories.' + k + '.status'] = confirmed ? 'confirmed' : 'pending';
+        updates['categories.' + k + '.confirmedBy'] = confirmed ? (isMine ? uid : ((existingGroup && existingGroup.confirmedBy) || null)) : null;
+        updates['categories.' + k + '.confirmedAt'] = confirmed ? (isMine ? now : ((existingGroup && existingGroup.confirmedAt) || null)) : null;
+        updates['categoryStatus.' + k] = confirmed ? 'confirmed' : 'pending';
+      });
+    } else if (!isLegacy) {
       mine.forEach(function(k) {
         states[k] = 'confirmed';
         updates['categories.' + k + '.status'] = 'confirmed';
@@ -2267,6 +2304,15 @@ function approveOrder(id){
     }
 
     db.collection('orders').doc(id).update(updates).then(function() {
+      if (derived && derivedKeys.length) {
+        order.categories = order.categories || {};
+        order.categoryStatus = order.categoryStatus || {};
+        derivedKeys.forEach(function(k) {
+          if (!order.categories[k]) order.categories[k] = { items: derived[k].items, subtotal: derived[k].subtotal, note: '' };
+          order.categories[k].status = states[k];
+          order.categoryStatus[k] = states[k];
+        });
+      }
       mine.forEach(function(k) {
         order.categoryStatus = order.categoryStatus || {};
         order.categoryStatus[k] = 'confirmed';
@@ -2521,6 +2567,35 @@ function myCategorySubtotal(order) {
   return sum;
 }
 
+// قسم المنتج داخل أصناف الطلب (للطلبات القديمة التي لا تحتوي خريطة أقسام)
+function itemCategory(item) {
+  if (!item) return null;
+  if (item.category) return item.category;
+  if (item.cat) return item.cat;
+  if (Array.isArray(item.categories) && item.categories.length) return item.categories[0];
+  var p = null;
+  if (item.productId) p = getProduct(item.productId);
+  if (!p && item.id) p = getProduct(item.id);
+  if (!p && item.productId) p = allProductsById[item.productId];
+  if (!p && item.id) p = allProductsById[item.id];
+  if (p && p.category) return p.category;
+  return null;
+}
+
+// تجميع أصناف الطلب القديم حسب أقسام منتجاتها
+function derivedCategoryGroups(order) {
+  var groups = {};
+  var items = (order && Array.isArray(order.items)) ? order.items : [];
+  items.forEach(function(i) {
+    var c = itemCategory(i);
+    if (!c) return;
+    if (!groups[c]) groups[c] = { items: [], subtotal: 0 };
+    groups[c].items.push(i);
+    groups[c].subtotal += (Number(i.price) || 0) * (Number(i.qty) || 1);
+  });
+  return groups;
+}
+
 // أصناف قسمي فقط — لا تختلط بمنتجات الأقسام الأخرى
 function getOrderItems(order) {
   if (!order) return [];
@@ -2539,18 +2614,10 @@ function getOrderItems(order) {
   // 2) احتياطي للطلبات القديمة: فلترة items حسب قسم المنتج
   var items = Array.isArray(order.items) ? order.items : [];
   if (!items.length) return [];
-  var filtered = items.filter(function(i) {
-    if (!i) return false;
-    if (i.category && sameCatGroup(i.category, cat)) return true;
-    if (i.cat && sameCatGroup(i.cat, cat)) return true;
-    if (Array.isArray(i.categories) && i.categories.some(function(c) { return sameCatGroup(c, cat); })) return true;
-    var p = i.productId ? getProduct(i.productId) : (i.id ? getProduct(i.id) : null);
-    if (p && sameCatGroup(p.category, cat)) return true;
-    return false;
+  return items.filter(function(i) {
+    var c = itemCategory(i);
+    return !!c && sameCatGroup(c, cat);
   });
-  if (filtered.length) return filtered;
-  // إن لم تُحمَّل المنتجات بعد لا نعرض أصناف أقسام أخرى
-  return products.length ? [] : items;
 }
 
 function closeItemsModal(){
