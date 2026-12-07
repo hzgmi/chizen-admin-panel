@@ -2257,8 +2257,6 @@ function approveOrder(id){
         updates['categories.' + k + '.confirmedBy'] = uid;
         updates['categories.' + k + '.confirmedAt'] = now;
         updates['categoryStatus.' + k] = 'confirmed';
-        updates['categoryConfirmedBy.' + k] = uid;
-        updates['categoryConfirmedAt.' + k] = now;
       });
     }
 
@@ -2266,7 +2264,6 @@ function approveOrder(id){
     var allDone = remaining.length === 0;
     var canFulfill = paymentVerifiedForFulfillment(order);
 
-    updates.allCategoriesConfirmed = allDone;
     if (allDone && canFulfill) {
       updates.status = 'approved';
       updates.workflowStatus = 'ready_for_pickup';
@@ -2334,15 +2331,13 @@ function resetOrder(id){
   var mineLabel = mine.length ? mine.map(function(k) { return catDisplayName(k); }).join('، ') : catDisplayName(state.cat);
   showConfirm('🔄 إرجاع قسمك للانتظار', 'إرجاع منتجات ' + mineLabel + ' في الطلب ' + id + ' إلى الانتظار؟', () => {
     var now = firebase.firestore.FieldValue.serverTimestamp();
-    var updates = { updatedAt: now, allCategoriesConfirmed: false };
+    var updates = { updatedAt: now };
     if (!mine.length) mine = [state.cat];
     mine.forEach(function(k) {
       updates['categories.' + k + '.status'] = 'pending';
       updates['categories.' + k + '.confirmedBy'] = null;
       updates['categories.' + k + '.confirmedAt'] = null;
       updates['categoryStatus.' + k] = 'pending';
-      updates['categoryConfirmedBy.' + k] = null;
-      updates['categoryConfirmedAt.' + k] = null;
     });
     if (paymentVerifiedForFulfillment(order)) {
       updates.status = 'payment_verified';

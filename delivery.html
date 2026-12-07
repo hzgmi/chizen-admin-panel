@@ -343,8 +343,7 @@ function deptConfirmed(o, key){
 }
 function allDeptsConfirmed(o){
   var keys = deptKeys(o);
-  if(o && o.allCategoriesConfirmed === false) return false;
-  if(!keys.length) return true; // طلب قديم
+  if(!keys.length) return true; // طلب قديم بدون تقسيم أقسام
   return keys.every(function(k){ return deptConfirmed(o, k); });
 }
 
