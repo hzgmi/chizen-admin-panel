@@ -268,7 +268,7 @@ auth.onAuthStateChanged(async function(u){
 function startListening(){
   if(state.unsub) state.unsub();
   state.unsub = db.collection('orders')
-    .where('fulfillmentStage', 'in', ['preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'delivered'])
+    .where('fulfillmentStage', 'in', ['awaiting_categories', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'delivered'])
     .onSnapshot(function(snap){
       var orders = [];
       snap.forEach(function(d){
@@ -313,6 +313,41 @@ function getItems(o){
   return arr;
 }
 
+// أسماء الأقسام لعرض حالة التأكيد للمندوب
+var DEPT_NAMES = {
+  electronics: 'إلكترونيات',
+  fashion: 'أزياء',
+  clothing: 'ملابس',
+  shoes_bags: 'أحذية وحقائب',
+  shoes: 'أحذية',
+  beauty: 'جمال وعطور',
+  perfume: 'عطور',
+  cosmetics: 'تجميل',
+  kids_sports: 'أطفال ورياضة',
+  kids: 'أطفال',
+  home: 'منزل وأثاث',
+  supermarket: 'سوبرماركت',
+  other: 'أخرى'
+};
+function deptName(key){
+  return DEPT_NAMES[key] || key || 'قسم';
+}
+function deptKeys(o){
+  if(!o || !o.categories || typeof o.categories !== 'object') return [];
+  return Object.keys(o.categories);
+}
+function deptConfirmed(o, key){
+  var st = (o.categoryStatus && o.categoryStatus[key]) ||
+           (o.categories && o.categories[key] && o.categories[key].status) || 'pending';
+  return st === 'confirmed' || st === 'ready' || st === 'approved';
+}
+function allDeptsConfirmed(o){
+  var keys = deptKeys(o);
+  if(o && o.allCategoriesConfirmed === false) return false;
+  if(!keys.length) return true; // طلب قديم
+  return keys.every(function(k){ return deptConfirmed(o, k); });
+}
+
 function supplierInfo(o){
   if(o.supplierName) return {name: o.supplierName, phone: o.supplierPhone||'', address: o.supplierAddress||''};
   if(o.sourceLocation) return {name: o.sourceLocation.name||'مصدر', phone: o.sourceLocation.phone||'', address: o.sourceLocation.address||''};
@@ -327,8 +362,7 @@ function render(){
     var stage = o.fulfillmentStage;
     var isMine = o.deliveryMgrId === state.user.uid;
     var isAssignedToOther = o.deliveryMgrId && o.deliveryMgrId !== state.user.uid;
-    if(stage === 'preparing' && !o.deliveryMgrId) counts.available++;
-    else if(stage === 'ready_for_pickup' && !o.deliveryMgrId) counts.available++;
+    if((stage === 'preparing' || stage === 'awaiting_categories' || stage === 'ready_for_pickup') && !o.deliveryMgrId) counts.available++;
     else if(isMine && (stage === 'ready_for_pickup' || stage === 'picked_up')) counts.mine++;
     else if(isMine && stage === 'on_the_way') counts.transit++;
     if(isMine && stage === 'delivered' && o.deliveredAt && o.deliveredAt.seconds > todayStart.getTime()/1000) counts.done++;
@@ -342,7 +376,7 @@ function render(){
     var stage = o.fulfillmentStage;
     var isMine = o.deliveryMgrId === state.user.uid;
     if(state.filter === 'available'){
-      return (stage === 'preparing' || stage === 'ready_for_pickup') && !o.deliveryMgrId;
+      return (stage === 'preparing' || stage === 'awaiting_categories' || stage === 'ready_for_pickup') && !o.deliveryMgrId;
     }
     if(state.filter === 'mine'){
       return isMine && (stage === 'ready_for_pickup' || stage === 'picked_up');
@@ -376,7 +410,7 @@ function render(){
 
 function renderOrder(o){
   var stage = o.fulfillmentStage;
-  var labels = { preparing: '⏳ قيد التجهيز', ready_for_pickup: '📥 جاهز للاستلام', picked_up: '📦 مستلم', on_the_way: '🚚 في الطريق', delivered: '✅ تم التسليم' };
+  var labels = { awaiting_categories: '⏳ بانتظار تأكيد الأقسام', preparing: '⏳ قيد التجهيز', ready_for_pickup: '📥 جاهز للاستلام', picked_up: '📦 مستلم', on_the_way: '🚚 في الطريق', delivered: '✅ تم التسليم' };
   var items = getItems(o);
   var pay = paymentInfo(o);
   var sup = supplierInfo(o);
@@ -393,7 +427,16 @@ function renderOrder(o){
   var mapQuery = encodeURIComponent(deliveryAddr);
 
   var actionsHtml = '';
-  if(!o.deliveryMgrId && (stage === 'preparing' || stage === 'ready_for_pickup')){
+  var keys = deptKeys(o);
+  var allOk = allDeptsConfirmed(o);
+  var pendingDepts = keys.filter(function(k){ return !deptConfirmed(o, k); });
+
+  if(!allOk){
+    // مهمة ظاهرة لكنها غير مكتملة — نعرض من أكد ومن لم يؤكد
+    actionsHtml = '<div style="text-align:center;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px;font-size:12px;font-weight:800;line-height:1.7">' +
+      '⏳ لديك مهمة — لم تؤكد كل الأقسام بعد<br>' +
+      'بانتظار: ' + esc(pendingDepts.map(deptName).join('، ') || '—') + '</div>';
+  } else if(!o.deliveryMgrId && (stage === 'preparing' || stage === 'awaiting_categories' || stage === 'ready_for_pickup')){
     actionsHtml = '<button class="action-btn btn-accept" data-action="accept" data-id="' + o.id + '">🎯 قبول المهمة</button>';
   } else if(isMine && (stage === 'ready_for_pickup' || stage === 'preparing')){
     actionsHtml = '<button class="action-btn btn-pickup" data-action="pickup" data-id="' + o.id + '">📥 استلمت من المصدر</button>';
@@ -410,6 +453,24 @@ function renderOrder(o){
 
   var cardCls = 'order-card' + (!o.deliveryMgrId ? ' unassigned' : '');
 
+  // حالة تأكيد الأقسام داخل الطلب
+  var deptHtml = '';
+  if(keys.length){
+    var deptTitle = !allOk
+      ? '⏳ لم تؤكد كل الأقسام بعد'
+      : ((!o.deliveryMgrId && (stage === 'ready_for_pickup' || stage === 'preparing')) ? '🔔 لديك مهمة — أكدت كل الأقسام' : '✅ أكدت كل الأقسام');
+    deptHtml = '<div style="margin:8px 0;padding:9px;border-radius:10px;background:' + (allOk ? '#f0fdf4' : '#fffbeb') + ';border:1px solid ' + (allOk ? '#bbf7d0' : '#fde68a') + '">' +
+      '<div style="font-size:11.5px;font-weight:900;color:' + (allOk ? '#166534' : '#92400e') + ';margin-bottom:6px">' + deptTitle + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:5px">' +
+        keys.map(function(k){
+          var ok = deptConfirmed(o, k);
+          return '<span style="font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid ' +
+            (ok ? '#86efac' : '#fcd34d') + ';background:' + (ok ? '#dcfce7' : '#fef9c3') +
+            ';color:' + (ok ? '#166534' : '#854d0e') + '">' + esc(deptName(k)) + ' ' + (ok ? '✅' : '⏳') + '</span>';
+        }).join('') +
+      '</div></div>';
+  }
+
   return '<div class="' + cardCls + '">' +
     '<div class="order-head"><div style="flex:1;min-width:0">' +
       '<div class="order-id">#' + esc(o.id.slice(-6).toUpperCase()) + '</div>' +
@@ -420,6 +481,7 @@ function renderOrder(o){
       '<div class="payment-badge ' + pay.cls + '">' + pay.label + '</div>' +
     '</div></div>' +
     '<div class="stage-pill stage-' + stage + '">' + (labels[stage]||stage) + '</div>' +
+    deptHtml +
     '<div class="info-row"><div class="icon">🏪</div><div class="body"><div class="label">الاستلام من</div><div class="val"><b>' + esc(sup.name) + '</b>' + (sup.address ? '<br>📍 ' + esc(sup.address) : '') + '</div></div></div>' +
     '<div class="quick-actions">' +
       (sup.phone ? '<a href="https://wa.me/' + sup.phone.replace(/\D/g,'') + '" target="_blank" class="quick-btn qb-wa">💬 المورد</a>' : '') +
@@ -468,6 +530,9 @@ async function acceptOrder(id){
   var doc = await db.collection('orders').doc(id).get();
   if(!doc.exists) throw new Error('الطلب غير موجود');
   var data = doc.data();
+  if(!allDeptsConfirmed(data)){
+    throw new Error('لم تؤكد كل الأقسام بعد — لا يمكن قبول المهمة');
+  }
   if(data.deliveryMgrId && data.deliveryMgrId !== state.user.uid){
     throw new Error('تم قبول الطلب من مندوب آخر');
   }

@@ -1048,8 +1048,22 @@ async function verifyPayment(orderId){
     };
     if (order.categories) {
       Object.keys(order.categories).forEach(function(cat){
+        // لا نمسح تأكيد قسم سبق أن أكد منتجاته
+        if (order.categories[cat] && order.categories[cat].status === "confirmed") return;
         updates["categories." + cat + ".status"] = "pending";
       });
+
+      // إذا كانت كل الأقسام أكدت مسبقاً → جاهز للمندوب فوراً
+      var _allDepts = Object.keys(order.categories).every(function(cat){
+        return (order.categories[cat] && order.categories[cat].status === "confirmed") ||
+               (order.categoryStatus && order.categoryStatus[cat] === "confirmed");
+      });
+      if (_allDepts) {
+        updates.status = "approved";
+        updates.workflowStatus = "ready_for_pickup";
+        updates.fulfillmentStage = "ready_for_pickup";
+        updates.allCategoriesConfirmed = true;
+      }
     }
     // التحقق من orderId
     if (!orderId) {

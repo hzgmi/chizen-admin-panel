@@ -1965,6 +1965,11 @@ function renderOrders(){
     return getOrderItems(o);
   }
   function getStatusLabel(o) {
+    var mine = myCategoryKeys(o);
+    var mineOk = mine.length > 0 && mine.every(function(k) { return categoryConfirmed(o, k); });
+    if (mineOk && !allCategoriesConfirmed(o)) {
+      return {text: '✅ قسمك مؤكد — بانتظار بقية الأقسام', cls: 'status-approved', card: 'approved'};
+    }
     var s = o.status || o.workflowStatus || 'pending';
     if (s === 'pending' || s === 'awaiting_verification' || s === 'payment_verified') {
       return {text: '⏳ انتظار', cls: 'status-pending', card: 'pending'};
@@ -1988,15 +1993,15 @@ function renderOrders(){
     return item.status || 'pending';
   }
 
-  // الفلترة
+  // الفلترة (حسب حالة البطاقة المعروضة وليس الحالة العامة فقط)
   let filtered = [...orders];
   if (filter !== 'all') {
     filtered = filtered.filter(o => {
-      var s = o.status || o.workflowStatus || 'pending';
-      if (filter === 'pending') return s === 'pending' || s === 'awaiting_verification' || s === 'payment_verified';
-      if (filter === 'approved') return s === 'approved' || s === 'confirmed' || s === 'ready_for_pickup' || s === 'preparing';
-      if (filter === 'rejected') return s === 'rejected' || s === 'payment_rejected' || s === 'category_rejected';
-      return s === filter;
+      var card = getStatusLabel(o).card;
+      if (filter === 'pending') return card === 'pending';
+      if (filter === 'approved') return card === 'approved';
+      if (filter === 'rejected') return card === 'rejected';
+      return (o.status || o.workflowStatus || 'pending') === filter;
     });
   }
   if (search) {
@@ -2052,6 +2057,21 @@ function renderOrders(){
     });
     if (items.length > 4) {
       previewHtml += '<div class="thumb" onclick="viewOrderItems(\'' + o.id + '\')" style="font-size:11px;font-weight:900;color:#64748b">+' + (items.length - 4) + '</div>';
+    }
+
+    // شريط حالة الأقسام (يظهر في الطلبات متعددة الأقسام)
+    let catStripHtml = '';
+    var catKeys = allCategoryKeys(o);
+    if (catKeys.length > 1) {
+      catStripHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px;">' +
+        catKeys.map(function(k) {
+          var ok = categoryConfirmed(o, k);
+          var isMine = sameCatGroup(k, state.cat);
+          return '<span style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid ' +
+            (ok ? '#86efac' : '#fcd34d') + ';background:' + (ok ? '#dcfce7' : '#fef9c3') +
+            ';color:' + (ok ? '#166534' : '#854d0e') + ';">' +
+            (isMine ? '⭐ ' : '') + chzEsc(catDisplayName(k)) + ' ' + (ok ? '✅' : '⏳') + '</span>';
+        }).join('') + '</div>';
     }
 
     // الموردون (نجلب من المنتج إذا لم يكن موجوداً في الطلب)
@@ -2111,6 +2131,7 @@ function renderOrders(){
         '<div class="chip">📞 ' + chzEsc(phone) + '</div>' +
         '<div class="chip">📦 ' + items.length + ' صنف • ' + itemsCount + ' قطعة</div>' +
       '</div>' +
+      catStripHtml +
       '<div class="items-preview">' + previewHtml + '</div>' +
       '<div class="items-stats">' +
         '<div class="stat ok"><div class="val">' + okCount + '</div><div class="lbl">✅ متوفر</div></div>' +
@@ -2119,7 +2140,7 @@ function renderOrders(){
       '</div>' +
       '<button class="btn-view-items" onclick="viewOrderItems(\'' + o.id + '\')">👁️ رؤية الأصناف وفحصها (' + items.length + ')</button>' +
       whatsappHtml +
-      '<div class="order-total"><span class="label">💰 الإجمالي</span><span class="value">' + total.toFixed(0) + ' ر.س</span></div>' +
+      '<div class="order-total"><span class="label">💰 إجمالي قسمك</span><span class="value">' + myCategorySubtotal(o).toFixed(0) + ' ر.ي</span></div>' +
       actionsHtml +
     '</div>';
   }).join('');
@@ -2199,50 +2220,91 @@ function notifyCustomerUnavailable(orderId){
   showToast('📱 تم فتح واتساب لإبلاغ ' + customerName, 'success');
 }
 
+function paymentVerifiedForFulfillment(order) {
+  var p = order && order.payment ? order.payment : {};
+  var s = order ? (order.status || '') : '';
+  var w = order ? (order.workflowStatus || '') : '';
+  return p.status === 'verified' || p.status === 'cod' ||
+    order.paymentStatus === 'verified' || order.paymentStatus === 'paid' ||
+    order.paymentMethod === 'cod' || p.method === 'cod' ||
+    s === 'payment_verified' || s === 'confirmed' || s === 'approved' ||
+    w === 'awaiting_categories' || w === 'ready_for_pickup';
+}
+
 function approveOrder(id){
   const order = orders.find(o => o.id === id);
   if(!order) return;
 
-  showConfirm('✅ تأكيد الطلب', 'تأكيد توفر منتجات الطلب ' + id + '؟', function() {
-    // نحدّث الحالة + fulfillmentStage (ليصل للمندوب)
-    var updates = {
-      status: 'approved',
-      workflowStatus: 'ready_for_pickup',
-      fulfillmentStage: 'ready_for_pickup',
-      catManagerId: state.user ? state.user.uid : null,
-      catManagerEmail: state.user ? state.user.email : null,
-      confirmedAt: firebase.firestore.FieldValue.serverTimestamp()
-    };
+  var allKeys = allCategoryKeys(order);
+  var isLegacy = allKeys.length === 0;
+  var mine = myCategoryKeys(order);
+  if (!mine.length && isLegacy) mine = [state.cat];
+  var mineLabel = mine.length ? mine.map(function(k) { return catDisplayName(k); }).join('، ') : catDisplayName(state.cat);
 
-    var chzMine = [], chzOthers = [], chzDone = true;
-    if (order.categories && typeof order.categories === 'object' && !Array.isArray(order.categories)) {
-      Object.keys(order.categories).forEach(function(k) { (k === state.cat || k.indexOf(state.cat) !== -1 ? chzMine : chzOthers).push(k); });
-    }
-    if (chzOthers.length) {
-      chzDone = ['ready_for_pickup','picked_up','on_the_way','delivered','completed','sent_to_customer'].indexOf(order.fulfillmentStage) === -1;
-      chzMine.forEach(function(k) {
+  showConfirm('✅ تأكيد منتجات قسمك', 'تأكيد توفر منتجات ' + mineLabel + ' في الطلب ' + id + '؟', function() {
+    var now = firebase.firestore.FieldValue.serverTimestamp();
+    var uid = state.user ? state.user.uid : null;
+    var updates = { updatedAt: now };
+
+    // حالات كل الأقسام بعد تأكيد قسمنا
+    var states = {};
+    allKeys.forEach(function(k) { states[k] = categoryState(order, k); });
+
+    if (!isLegacy) {
+      mine.forEach(function(k) {
+        states[k] = 'confirmed';
         updates['categories.' + k + '.status'] = 'confirmed';
-        updates['categories.' + k + '.confirmedBy'] = state.user ? state.user.uid : null;
-        updates['categories.' + k + '.confirmedAt'] = firebase.firestore.FieldValue.serverTimestamp();
+        updates['categories.' + k + '.confirmedBy'] = uid;
+        updates['categories.' + k + '.confirmedAt'] = now;
+        updates['categoryStatus.' + k] = 'confirmed';
+        updates['categoryConfirmedBy.' + k] = uid;
+        updates['categoryConfirmedAt.' + k] = now;
       });
-      if (!chzDone) { delete updates.status; delete updates.workflowStatus; delete updates.fulfillmentStage; delete updates.confirmedAt; }
     }
+
+    var remaining = Object.keys(states).filter(function(k) { return states[k] !== 'confirmed'; });
+    var allDone = remaining.length === 0;
+    var canFulfill = paymentVerifiedForFulfillment(order);
+
+    updates.allCategoriesConfirmed = allDone;
+    if (allDone && canFulfill) {
+      updates.status = 'approved';
+      updates.workflowStatus = 'ready_for_pickup';
+      updates.fulfillmentStage = 'ready_for_pickup';
+      updates.confirmedAt = now;
+      updates.catManagerId = uid;
+      updates.catManagerEmail = state.user ? state.user.email : null;
+    } else if (!allDone && canFulfill) {
+      // لم تؤكد كل الأقسام — لا تذهب للمندوب كمهمة جاهزة
+      updates.status = 'payment_verified';
+      updates.workflowStatus = 'awaiting_categories';
+      updates.fulfillmentStage = 'awaiting_categories';
+    }
+
     db.collection('orders').doc(id).update(updates).then(function() {
-      // تحديث محلي
-      chzMine.forEach(function(k) { if (order.categories && order.categories[k]) order.categories[k].status = 'confirmed'; });
-      if (chzDone) {
-      order.status = 'approved';
-      order.workflowStatus = 'ready_for_pickup';
-      order.fulfillmentStage = 'ready_for_pickup';
+      mine.forEach(function(k) {
+        order.categoryStatus = order.categoryStatus || {};
+        order.categoryStatus[k] = 'confirmed';
+        if (order.categories && order.categories[k]) order.categories[k].status = 'confirmed';
+      });
+      order.allCategoriesConfirmed = allDone;
+      if (allDone && canFulfill) {
+        order.status = 'approved';
+        order.workflowStatus = 'ready_for_pickup';
+        order.fulfillmentStage = 'ready_for_pickup';
+      } else if (!allDone && canFulfill) {
+        order.status = 'payment_verified';
+        order.workflowStatus = 'awaiting_categories';
+        order.fulfillmentStage = 'awaiting_categories';
       }
 
-      addNotif('success', 'تم تأكيد الطلب', id + ' من ' + (order.customerName || order.name || order.customer || order.userName || 'عميل'));
-
+      addNotif('success', allDone ? 'اكتمل تأكيد الأقسام' : 'تم تأكيد قسمك', id + ' — ' + mineLabel);
       updateStats();
       renderOrders();
       closeModal();
-      showToast('✅ تم تأكيد الطلب — سيظهر للمندوب', 'success');
-
+      showToast(allDone
+        ? '✅ كل الأقسام أكدت — المهمة وصلت للمندوب'
+        : '✅ تم تأكيد منتجات ' + mineLabel + ' — بانتظار: ' + remaining.map(function(k) { return catDisplayName(k); }).join('، '), 'success');
     }).catch(function(e) {
       console.error('[approveOrder] error:', e);
       showToast('❌ فشل التأكيد: ' + e.message, 'error');
@@ -2268,14 +2330,43 @@ function rejectOrder(id){
 function resetOrder(id){
   const order = orders.find(o => o.id === id);
   if(!order) return;
-  showConfirm('🔄 إرجاع الطلب', `إرجاع ${id} إلى الانتظار؟`, () => {
-    order.status = 'pending';
-    addNotif('info', 'تم إرجاع الطلب', id + ' إلى الانتظار');
-    updateOrderStatus(id, 'pending').then(function(ok) {
-      if (ok) {
-        updateStats(); renderOrders(); closeModal();
-        showToast('🔄 تم الإرجاع', 'success');
+  var mine = myCategoryKeys(order);
+  var mineLabel = mine.length ? mine.map(function(k) { return catDisplayName(k); }).join('، ') : catDisplayName(state.cat);
+  showConfirm('🔄 إرجاع قسمك للانتظار', 'إرجاع منتجات ' + mineLabel + ' في الطلب ' + id + ' إلى الانتظار؟', () => {
+    var now = firebase.firestore.FieldValue.serverTimestamp();
+    var updates = { updatedAt: now, allCategoriesConfirmed: false };
+    if (!mine.length) mine = [state.cat];
+    mine.forEach(function(k) {
+      updates['categories.' + k + '.status'] = 'pending';
+      updates['categories.' + k + '.confirmedBy'] = null;
+      updates['categories.' + k + '.confirmedAt'] = null;
+      updates['categoryStatus.' + k] = 'pending';
+      updates['categoryConfirmedBy.' + k] = null;
+      updates['categoryConfirmedAt.' + k] = null;
+    });
+    if (paymentVerifiedForFulfillment(order)) {
+      updates.status = 'payment_verified';
+      updates.workflowStatus = 'awaiting_categories';
+      updates.fulfillmentStage = 'awaiting_categories';
+    }
+    db.collection('orders').doc(id).update(updates).then(function() {
+      mine.forEach(function(k) {
+        order.categoryStatus = order.categoryStatus || {};
+        order.categoryStatus[k] = 'pending';
+        if (order.categories && order.categories[k]) order.categories[k].status = 'pending';
+      });
+      order.allCategoriesConfirmed = false;
+      if (updates.fulfillmentStage) {
+        order.status = updates.status;
+        order.workflowStatus = updates.workflowStatus;
+        order.fulfillmentStage = updates.fulfillmentStage;
       }
+      addNotif('info', 'تم إرجاع قسمك للانتظار', id + ' — ' + mineLabel);
+      updateStats(); renderOrders(); closeModal();
+      showToast('🔄 تم إرجاع منتجات قسمك للانتظار', 'success');
+    }).catch(function(e) {
+      console.error('[resetOrder] error:', e);
+      showToast('❌ فشل الإرجاع: ' + e.message, 'error');
     });
   });
 }
@@ -2349,12 +2440,12 @@ function viewOrderItems(orderId){
   // footer
   var footer = document.getElementById('itemsModalFooter');
   if (footer) {
-    var st = order.status || order.workflowStatus || 'pending';
-    var isPending = st === 'pending' || st === 'awaiting_verification' || st === 'payment_verified';
+    var _mine = myCategoryKeys(order);
+    var _mineOk = _mine.length > 0 && _mine.every(function(k) { return categoryConfirmed(order, k); });
     footer.innerHTML =
       '<button class="btn btn-whatsapp" onclick="sendAllSuppliers(\'' + order.id + '\')" style="flex:2">📱 إرسال للموردين</button>' +
-      (isPending ?
-        '<button class="btn btn-success" onclick="approveOrder(\'' + order.id + '\');closeItemsModal()">✅ تأكيد</button>' +
+      (!_mineOk ?
+        '<button class="btn btn-success" onclick="approveOrder(\'' + order.id + '\');closeItemsModal()">✅ تأكيد قسمي</button>' +
         '<button class="btn btn-danger" onclick="rejectOrder(\'' + order.id + '\');closeItemsModal()">❌ رفض</button>'
         : '');
   }
@@ -2399,37 +2490,83 @@ function toggleItemStatus(orderId, itemIndex){
   renderOrders();
 }
 
+// مفاتيح أقسام الطلب التي تخص قسم المدير الحالي
+function myCategoryKeys(order) {
+  var keys = [];
+  if (!order || !state.cat) return keys;
+  function pushKey(k) {
+    if (k && sameCatGroup(k, state.cat) && keys.indexOf(k) === -1) keys.push(k);
+  }
+  if (order.categories && typeof order.categories === 'object') Object.keys(order.categories).forEach(pushKey);
+  if (order.categoryStatus && typeof order.categoryStatus === 'object') Object.keys(order.categoryStatus).forEach(pushKey);
+  return keys;
+}
+
+function allCategoryKeys(order) {
+  if (!order || !order.categories || typeof order.categories !== 'object') return [];
+  return Object.keys(order.categories);
+}
+
+function categoryState(order, key) {
+  if (!order || !key) return 'pending';
+  if (order.categoryStatus && order.categoryStatus[key]) return order.categoryStatus[key];
+  if (order.categories && order.categories[key] && order.categories[key].status) return order.categories[key].status;
+  return 'pending';
+}
+
+function categoryConfirmed(order, key) {
+  var s = categoryState(order, key);
+  return s === 'confirmed' || s === 'ready' || s === 'approved';
+}
+
+function allCategoriesConfirmed(order) {
+  var keys = allCategoryKeys(order);
+  if (!keys.length) return true; // طلب قديم بدون تقسيم أقسام
+  return keys.every(function(k) { return categoryConfirmed(order, k); });
+}
+
+// إجمالي منتجات قسمي فقط (وليس إجمالي الطلب كاملاً)
+function myCategorySubtotal(order) {
+  var sum = 0, found = false;
+  myCategoryKeys(order).forEach(function(k) {
+    var g = order.categories && order.categories[k];
+    if (g && Number(g.subtotal)) { sum += Number(g.subtotal); found = true; }
+  });
+  if (found) return sum;
+  getOrderItems(order).forEach(function(i) { sum += (Number(i.price) || 0) * (Number(i.qty) || 1); });
+  return sum;
+}
+
+// أصناف قسمي فقط — لا تختلط بمنتجات الأقسام الأخرى
 function getOrderItems(order) {
+  if (!order) return [];
   var cat = state.cat;
-  function keyMatches(key) {
-    return !cat || key === cat || String(key).indexOf(cat) !== -1;
-  }
-  if (Array.isArray(order.items) && order.items.length) {
-    var hasCatInfo = order.items.some(function(i) {
-      if (!i) return false;
-      if (i.category || i.cat) return true;
-      if (Array.isArray(i.categories) && i.categories.length) return true;
-      if (i.categories && typeof i.categories === 'object' && Object.keys(i.categories).length) return true;
-      return false;
-    });
-    if (!cat || !hasCatInfo) return order.items;
-    return order.items.filter(function(i) {
-      if (!i) return false;
-      if (i.category === cat || i.cat === cat) return true;
-      if (Array.isArray(i.categories) && i.categories.indexOf(cat) !== -1) return true;
-      if (i.categories && typeof i.categories === 'object' && !Array.isArray(i.categories) && i.categories[cat]) return true;
-      return false;
-    });
-  }
-  if (order.categories && typeof order.categories === 'object') {
-    var all = [];
-    for (var k in order.categories) {
-      if (!keyMatches(k)) continue;
-      if (order.categories[k] && Array.isArray(order.categories[k].items)) all = all.concat(order.categories[k].items);
-    }
-    if (all.length) return all;
-  }
-  return [];
+  if (!cat) return Array.isArray(order.items) ? order.items : [];
+
+  // 1) خرائط الأقسام التي أنشأها التطبيق عند الطلب (الأدق)
+  var mine = myCategoryKeys(order);
+  var out = [];
+  mine.forEach(function(k) {
+    var g = order.categories && order.categories[k];
+    if (g && Array.isArray(g.items)) out = out.concat(g.items);
+  });
+  if (out.length) return out;
+
+  // 2) احتياطي للطلبات القديمة: فلترة items حسب قسم المنتج
+  var items = Array.isArray(order.items) ? order.items : [];
+  if (!items.length) return [];
+  var filtered = items.filter(function(i) {
+    if (!i) return false;
+    if (i.category && sameCatGroup(i.category, cat)) return true;
+    if (i.cat && sameCatGroup(i.cat, cat)) return true;
+    if (Array.isArray(i.categories) && i.categories.some(function(c) { return sameCatGroup(c, cat); })) return true;
+    var p = i.productId ? getProduct(i.productId) : (i.id ? getProduct(i.id) : null);
+    if (p && sameCatGroup(p.category, cat)) return true;
+    return false;
+  });
+  if (filtered.length) return filtered;
+  // إن لم تُحمَّل المنتجات بعد لا نعرض أصناف أقسام أخرى
+  return products.length ? [] : items;
 }
 
 function closeItemsModal(){
