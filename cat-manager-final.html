@@ -1968,7 +1968,7 @@ function renderOrders(){
     var mine = myCategoryKeys(o);
     var mineOk = mine.length > 0 && mine.every(function(k) { return categoryConfirmed(o, k); });
     if (mineOk && !allCategoriesConfirmed(o)) {
-      return {text: '✅ قسمك مؤكد — بانتظار بقية الأقسام', cls: 'status-approved', card: 'approved'};
+      return {text: '✅ تم تأكيد قسمك', cls: 'status-approved', card: 'approved'};
     }
     var s = o.status || o.workflowStatus || 'pending';
     if (s === 'pending' || s === 'awaiting_verification' || s === 'payment_verified') {
@@ -2059,21 +2059,6 @@ function renderOrders(){
       previewHtml += '<div class="thumb" onclick="viewOrderItems(\'' + o.id + '\')" style="font-size:11px;font-weight:900;color:#64748b">+' + (items.length - 4) + '</div>';
     }
 
-    // شريط حالة الأقسام (يظهر في الطلبات متعددة الأقسام)
-    let catStripHtml = '';
-    var catKeys = allCategoryKeys(o);
-    if (catKeys.length > 1) {
-      catStripHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px;">' +
-        catKeys.map(function(k) {
-          var ok = categoryConfirmed(o, k);
-          var isMine = sameCatGroup(k, state.cat);
-          return '<span style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid ' +
-            (ok ? '#86efac' : '#fcd34d') + ';background:' + (ok ? '#dcfce7' : '#fef9c3') +
-            ';color:' + (ok ? '#166534' : '#854d0e') + ';">' +
-            (isMine ? '⭐ ' : '') + chzEsc(catDisplayName(k)) + ' ' + (ok ? '✅' : '⏳') + '</span>';
-        }).join('') + '</div>';
-    }
-
     // الموردون (نجلب من المنتج إذا لم يكن موجوداً في الطلب)
     const suppliersMap = {};
     items.forEach(item => {
@@ -2131,7 +2116,6 @@ function renderOrders(){
         '<div class="chip">📞 ' + chzEsc(phone) + '</div>' +
         '<div class="chip">📦 ' + items.length + ' صنف • ' + itemsCount + ' قطعة</div>' +
       '</div>' +
-      catStripHtml +
       '<div class="items-preview">' + previewHtml + '</div>' +
       '<div class="items-stats">' +
         '<div class="stat ok"><div class="val">' + okCount + '</div><div class="lbl">✅ متوفر</div></div>' +
@@ -2304,8 +2288,8 @@ function approveOrder(id){
       renderOrders();
       closeModal();
       showToast(allDone
-        ? '✅ كل الأقسام أكدت — المهمة وصلت للمندوب'
-        : '✅ تم تأكيد منتجات ' + mineLabel + ' — بانتظار: ' + remaining.map(function(k) { return catDisplayName(k); }).join('، '), 'success');
+        ? '✅ تم تأكيد قسمك'
+        : '✅ تم تأكيد منتجات قسمك', 'success');
     }).catch(function(e) {
       console.error('[approveOrder] error:', e);
       showToast('❌ فشل التأكيد: ' + e.message, 'error');
