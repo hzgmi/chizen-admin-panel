@@ -433,7 +433,7 @@ function renderOrder(o){
   if(!allOk){
     // مهمة ظاهرة لكنها غير مكتملة — نعرض من أكد ومن لم يؤكد
     actionsHtml = '<div style="text-align:center;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px;font-size:12px;font-weight:800;line-height:1.7">' +
-      '⏳ لديك مهمة — لم تؤكد كل الأقسام بعد<br>' +
+      '⏳ لم تؤكد كل الأقسام بعد — لا يمكن قبول المهمة الآن<br>' +
       'بانتظار: ' + esc(pendingDepts.map(deptName).join('، ') || '—') + '</div>';
   } else if(!o.deliveryMgrId && (stage === 'preparing' || stage === 'awaiting_categories' || stage === 'ready_for_pickup')){
     actionsHtml = '<button class="action-btn btn-accept" data-action="accept" data-id="' + o.id + '">🎯 قبول المهمة</button>';

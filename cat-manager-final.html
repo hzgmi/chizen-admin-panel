@@ -2239,6 +2239,10 @@ function approveOrder(id){
   var isLegacy = allKeys.length === 0;
   var mine = myCategoryKeys(order);
   if (!mine.length && isLegacy) mine = [state.cat];
+  if (!mine.length && !isLegacy) {
+    showToast('⚠️ لا توجد منتجات لقسمك في هذا الطلب', 'error');
+    return;
+  }
   var mineLabel = mine.length ? mine.map(function(k) { return catDisplayName(k); }).join('، ') : catDisplayName(state.cat);
 
   showConfirm('✅ تأكيد منتجات قسمك', 'تأكيد توفر منتجات ' + mineLabel + ' في الطلب ' + id + '؟', function() {
