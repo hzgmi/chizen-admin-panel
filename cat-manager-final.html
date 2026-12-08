@@ -1556,7 +1556,7 @@ function startLive() {
   }
   watch('orders', db.collection('orders').orderBy('createdAt', 'desc').limit(100), function() { loadOrders().catch(function(e) { console.warn(e); }); });
   watch('products', db.collection('products').limit(200), function() { loadProducts().catch(function(e) { console.warn(e); }); });
-  if (state.user) watch('notifs', db.collection('notifications').where('userId', '==', state.user.uid).limit(20), function() { loadNotifications().catch(function(e) { console.warn(e); }); });
+  if (state.user) watch('notifs', db.collection('notifications').where('userId', '==', state.user.uid).limit(100), function() { loadNotifications().catch(function(e) { console.warn(e); }); });
 }
 
 async function loadOrders() {
@@ -1667,16 +1667,43 @@ async function loadProducts() {
   }
 }
 
+// عزل إشعارات مدير القسم: تُقبل إشعارات الطاقم/القسم فقط، ولا تُقبل إشعارات العميل إطلاقاً
+function isDeptNotification(n) {
+  if (!n) return false;
+  var ev = String(n.event || '').toLowerCase().trim();
+  var aud = String(n.audience || n.targetAudience || n.userRole || '').toLowerCase().trim();
+
+  // 1) إشعارات العميل صراحةً — مرفوضة
+  if (aud === 'customer' || aud === 'client' || aud === 'user' || aud === 'buyer') return false;
+
+  // 2) أحداث العميل المعروفة — مرفوضة مهما كان المرسل
+  if (ev && /^(order|booking|points|account|listing|welcome|returning|cart|favorite|payment|review|ai|cat_confirmed|cat_rejected)([._-]|$)/.test(ev)) return false;
+
+  // 3) العزل حسب القسم: لا يُقبل إشعار قسم آخر
+  var ncat = n.category || n.cat || n.categoryGroup || n.department || n.dept || '';
+  if (ncat && state.cat && !sameCatGroup(ncat, state.cat)) return false;
+
+  // 4) إشعارات الطاقم/القسم المعتمدة
+  if (aud === 'staff' || aud === 'department' || aud === 'dept' || aud === 'cat_manager' || aud === 'manager') return true;
+  if (ev && /^(cat_internal|cat_order_pending|cat_stock|cat_task|cat_note|staff|dept|department|supplier)([._-]|$)/.test(ev)) return true;
+
+  // 5) الإشعارات الداخلية القديمة (addNotif): بلا حدث/جمهور، وتستخدم text بدل body
+  if (!ev && !aud && n.text != null && n.text !== '' && (n.body == null || n.body === '')) return true;
+
+  return false;
+}
+
 async function loadNotifications() {
   try {
     if (!state.user) return;
     var snap = await db.collection('notifications')
       .where('userId', '==', state.user.uid)
-      .limit(20)
+      .limit(100)
       .get();
     notifications = [];
     snap.forEach(function(d) {
       var x = d.data(); x.id = d.id;
+      if (!isDeptNotification(x)) return;
       notifications.push(x);
     });
     notifications.sort(function(a, b) {
@@ -1684,6 +1711,7 @@ async function loadNotifications() {
       var tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
       return tb - ta;
     });
+    notifications = notifications.slice(0, 20);
     console.log('[FIRESTORE] notifications loaded:', notifications.length);
     renderNotifications();
     updateBadges();
@@ -4226,9 +4254,12 @@ function addNotif(type, title, text){
   var notif = {
     userId: state.user ? state.user.uid : null,
     type: type, title: title, text: text,
+    event: 'cat_internal',
+    audience: 'staff',
+    category: state.cat || null,
     read: false
   };
-  var local = {id:'N' + Date.now(), type: type, title: title, text: text, time:new Date().toISOString(), read:false};
+  var local = {id:'N' + Date.now(), type: type, title: title, text: text, event:'cat_internal', audience:'staff', category: state.cat || null, time:new Date().toISOString(), read:false};
   notifications.unshift(local);
   renderNotifications(); updateBadges();
   addNotificationToFirestore(notif).then(function(realId){
@@ -4248,7 +4279,7 @@ function renderNotifications(){
       <div class="notif-icon ${chzEsc(n.type || 'info')}">${icons[n.type] || 'ℹ️'}</div>
       <div class="notif-content">
         <div class="notif-title">${chzEsc(n.title)}</div>
-        <div class="notif-text">${chzEsc(n.text)}</div>
+        <div class="notif-text">${chzEsc(n.text || n.body || '')}</div>
         <div class="notif-time">${formatTime(n.createdAt || n.time)}</div>
       </div>
     </div>`).join('');

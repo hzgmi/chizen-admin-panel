@@ -1168,18 +1168,71 @@ async function verifyPayment(orderId){
     }
     if (order.categories) {
       var cats = Object.keys(order.categories);
-      for (var i = 0; i < cats.length; i++) {
-        try {
-          var mgrs = await db.collection("users").where("role", "==", "cat_manager").where("assignedCategory", "==", cats[i]).get();
-          mgrs.forEach(function(mgr){
-            db.collection("notifications").add({
-              userId: mgr.id, title: "📦 طلب جديد في قسمك",
-              body: "طلب #" + orderId.slice(-6) + " — تحقق من التوفر",
-              type: "order", event: "cat_order_pending", icon: "📦",
-              read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
-            }).catch(function(){});
-          });
-        } catch(e){}
+      // مرادفات الأقسام حتى يُطابق مدير القسم الصحيح مهما اختلف اسم المفتاح
+      var CAT_GROUPS = {
+        electronics: ['electronics'],
+        fashion: ['fashion'],
+        clothing: ['clothing', 'clothes', 'accessories'],
+        shoes_bags: ['shoes_bags', 'shoes'],
+        beauty: ['beauty', 'perfume', 'cosmetics'],
+        kids_sports: ['kids_sports', 'kids', 'sports', 'games', 'toys'],
+        home: ['home', 'tools', 'furniture'],
+        supermarket: ['supermarket', 'food', 'groceries', 'school']
+      };
+      var groupOf = function(c) {
+        c = String(c || '').trim();
+        if (!c) return null;
+        var keys = Object.keys(CAT_GROUPS);
+        for (var gi = 0; gi < keys.length; gi++) {
+          if (CAT_GROUPS[keys[gi]].indexOf(c) !== -1) return keys[gi];
+        }
+        return c;
+      };
+      // نجمع مدراء الأقسام من users و admins معاً
+      var mgrList = [];
+      try {
+        var mu = await db.collection('users').where('role', '==', 'cat_manager').get();
+        mu.forEach(function(d) { mgrList.push({ id: d.id, data: d.data() }); });
+      } catch(e) { console.warn('[cat_notify] users query:', e.message); }
+      try {
+        var ma = await db.collection('admins').where('role', '==', 'cat_manager').get();
+        ma.forEach(function(d) { mgrList.push({ id: d.id, data: d.data() }); });
+      } catch(e) { console.warn('[cat_notify] admins query:', e.message); }
+
+      var notified = {};
+      for (var ci = 0; ci < cats.length; ci++) {
+        var orderCat = cats[ci];
+        var orderGroup = groupOf(orderCat);
+        for (var mi = 0; mi < mgrList.length; mi++) {
+          var mgr = mgrList[mi];
+          var mgrCat = mgr.data.assignedCategory || mgr.data.category || mgr.data.cat || '';
+          if (mgrCat && groupOf(mgrCat) !== orderGroup) continue;
+          if (!mgrCat) continue; // مدير بلا قسم لا نرسل له طلبات أقسام محددة
+          if (notified[mgr.id]) continue;
+          notified[mgr.id] = true;
+          db.collection('notifications').add({
+            userId: mgr.id,
+            title: '📦 طلب جديد في قسمك',
+            body: 'طلب #' + orderId.slice(-6) + ' — تحقق من التوفر',
+            type: 'order',
+            event: 'cat_order_pending',
+            audience: 'staff',
+            category: orderCat,
+            icon: '📦',
+            read: false,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(function(){});
+          // إشعار خارجي (push) لمدير القسم أيضاً
+          db.collection('push_queue').add({
+            userId: mgr.id,
+            title: '📦 طلب جديد في قسمك',
+            body: 'طلب #' + orderId.slice(-6) + ' — تحقق من التوفر',
+            type: 'order',
+            status: 'pending',
+            data: { orderId: orderId, event: 'cat_order_pending', category: orderCat, audience: 'staff' },
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          }).catch(function(){});
+        }
       }
     }
     if (window.__chizenToast) window.__chizenToast("✅ تم تأكيد الدفع", "success");
