@@ -4006,7 +4006,7 @@ function showNotificationComposer(){
     +     '<span style="font-size:10px;color:#4ade80;font-weight:800">كلاهما</span>'
     +   '</label>'
     + '</div>'
-    + '<div style="font-size:10px;color:#a78bfa;opacity:0.7;margin-bottom:12px;padding:8px;background:rgba(155,77,255,0.05);border-radius:8px;line-height:1.5">💡 <b>داخلي:</b> يظهر عند فتح التطبيق فقط<br>🔔 <b>Push:</b> يظهر كإشعار على الهاتف (يحتاج push-listener)<br>🌐 <b>كلاهما:</b> يظهر في كل مكان</div>'
+    + '<div style="font-size:10px;color:#a78bfa;opacity:0.7;margin-bottom:12px;padding:8px;background:rgba(155,77,255,0.05);border-radius:8px;line-height:1.5">💡 <b>داخلي:</b> يظهر داخل التطبيق<br>🔔 <b>Push:</b> يظهر كإشعار على الهاتف تلقائياً — لا يحتاج أي مستمع<br>🌐 <b>كلاهما:</b> يظهر في كل مكان</div>'
     + '<label style="' + lS + '">نوع الإشعار</label>'
     + '<select id="nc2-type" style="' + iS + '">'
     +   '<option value="info">ℹ️ معلومات</option><option value="success">✅ نجاح</option><option value="warning">⚠️ تحذير</option><option value="order">📦 طلب</option><option value="promo">🎉 عرض</option>'
@@ -4021,6 +4021,9 @@ function showNotificationComposer(){
     + '</label>'
     + '<label style="' + lS + '">رابط اختياري</label>'
     + '<input id="nc2-link" type="text" placeholder="product/123 أو #offers" style="' + iS + '">'
+    + '<label style="' + lS + '">⏰ وقت الإرسال (اختياري)</label>'
+    + '<input id="nc2-schedule" type="datetime-local" style="' + iS + '">'
+    + '<div style="font-size:10px;color:#a78bfa;opacity:0.7;margin-bottom:12px;line-height:1.5">اتركه فارغاً للإرسال الآن. الإشعار المجدول يظهر للعميل في وقته المحدد بالضبط.</div>'
     + '<button id="nc2-send" style="width:100%;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;padding:14px;border-radius:12px;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer;border:none;margin-top:8px">📤 إرسال</button>'
     + '</div>';
   
@@ -4063,6 +4066,14 @@ function showNotificationComposer(){
     var important = document.getElementById('nc2-important').checked;
     var link = document.getElementById('nc2-link').value.trim();
     var sendMode = (document.querySelector('input[name="nc2-mode"]:checked') || {}).value || 'both';
+    var scheduleVal = document.getElementById('nc2-schedule') ? document.getElementById('nc2-schedule').value : '';
+    var scheduledAt = null;
+    if (scheduleVal) {
+      var when = new Date(scheduleVal);
+      if (isNaN(when.getTime())) { toast('⚠️ وقت الإرسال غير صالح', 'error'); return; }
+      if (when.getTime() < Date.now() - 60000) { toast('⚠️ وقت الإرسال في الماضي', 'error'); return; }
+      scheduledAt = firebase.firestore.Timestamp.fromDate(when);
+    }
     
     if (!title || !body) { toast('⚠️ العنوان والنص مطلوبان', 'error'); return; }
     
@@ -4091,15 +4102,36 @@ function showNotificationComposer(){
     var icon = type === 'warning' ? '⚠️' : (type === 'success' ? '✅' : (type === 'promo' ? '🎉' : (type === 'order' ? '📦' : 'ℹ️')));
     
     try {
-      var opsPerUser = 1 + (pushEnabled ? 1 : 0);
+      var opsPerUser = scheduledAt ? 1 : ((internalEnabled ? 1 : 0) + (pushEnabled ? 1 : 0));
+      if (opsPerUser < 1) opsPerUser = 1;
       var batchSize = Math.floor(450 / opsPerUser);
       var sent = 0;
       var sentPush = 0;
+      var scheduled = 0;
       
       for (var i = 0; i < recipients.length; i += batchSize) {
         var batch = db.batch();
         var chunk = recipients.slice(i, i + batchSize);
         chunk.forEach(function(u){
+          // إشعار مجدول: يبقى في قائمة الانتظار حتى يحين وقته (داخلي + خارجي)
+          if (scheduledAt) {
+            var pRef = db.collection('push_queue').doc();
+            batch.set(pRef, {
+              userId: u.id,
+              title: title, body: body, type: type, icon: icon,
+              deepLink: link || null, important: important,
+              status: 'pending',
+              scheduledAt: scheduledAt,
+              deliverPush: pushEnabled,
+              createNotification: internalEnabled,
+              audience: 'customer',
+              event: 'admin_broadcast',
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            scheduled++;
+            if (pushEnabled) sentPush++;
+            return;
+          }
           if (internalEnabled) {
             var nRef = db.collection('notifications').doc();
             batch.set(nRef, {
@@ -4112,12 +4144,14 @@ function showNotificationComposer(){
             });
           }
           if (pushEnabled) {
-            var pRef = db.collection('push_queue').doc();
-            batch.set(pRef, {
+            var qRef = db.collection('push_queue').doc();
+            batch.set(qRef, {
               userId: u.id,
               title: title, body: body, type: type, icon: icon,
               deepLink: link || null, important: important,
               status: 'pending',
+              deliverPush: true,
+              event: 'admin_broadcast',
               sentAt: null,
               error: null,
               createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -4129,8 +4163,10 @@ function showNotificationComposer(){
         sent += chunk.length;
       }
       
-      var msg = '✅ أُرسل إلى ' + sent;
-      if (pushEnabled) msg += ' (push: ' + sentPush + ')';
+      var msg = scheduledAt
+        ? ('⏰ تم جدولة الإشعار لـ ' + scheduled + ' مستخدم' + (pushEnabled ? ' (خارجي مجدول)' : ''))
+        : ('✅ أُرسل إلى ' + sent);
+      if (pushEnabled && !scheduledAt) msg += ' (push: ' + sentPush + ')';
       toast(msg, 'success');
       
       var cb = document.querySelector('#modal-close'); if(cb) cb.click();
