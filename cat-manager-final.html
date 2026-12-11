@@ -367,6 +367,30 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
 .image-preview-item .main-badge{position:absolute;bottom:3px;right:3px;
   background:var(--success);color:white;font-size:8px;font-weight:900;
   padding:1px 5px;border-radius:5px}
+/* ✨ التعبئة الذكية من صور المنتج */
+.chz-ai-fill{margin-top:10px;padding:11px 12px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(236,42,121,.07),rgba(124,58,237,.07));
+  border:1px solid rgba(124,58,237,.22)}
+.chz-ai-head{display:flex;align-items:flex-start;gap:9px}
+.chz-ai-head>div{flex:1;min-width:0}
+.chz-ai-head b{display:block;font-size:12px;color:#4c1d95;line-height:1.5}
+.chz-ai-head small{display:block;font-size:10.5px;color:#64748b;line-height:1.6;margin-top:2px}
+.chz-ai-icon{font-size:17px;line-height:1;margin-top:2px}
+.chz-ai-btn{flex:0 0 auto;padding:7px 10px;border:none;border-radius:9px;cursor:pointer;
+  background:linear-gradient(135deg,#ec2a79,#7c3aed);color:#fff;font-family:inherit;
+  font-size:10.5px;font-weight:900;white-space:nowrap;box-shadow:0 3px 10px rgba(124,58,237,.22)}
+.chz-ai-btn:disabled{opacity:.55;cursor:wait;box-shadow:none}
+.chz-ai-status{margin-top:7px;font-size:10.5px;font-weight:700;color:#64748b;min-height:15px;line-height:1.6}
+.chz-ai-status.busy{color:#7c3aed}
+.chz-ai-status.ok{color:#047857}
+.chz-ai-status.warn{color:#b45309}
+.chz-ai-status.err{color:#b91c1c}
+.chz-ai-dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:#7c3aed;margin-left:5px;animation:chzAiPulse 1s infinite}
+@keyframes chzAiPulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.chz-ai-flash{animation:chzAiFlash 1.5s ease}
+@keyframes chzAiFlash{0%{box-shadow:0 0 0 0 rgba(236,42,121,.55);border-color:#ec2a79}
+  60%{box-shadow:0 0 0 5px rgba(236,42,121,0)}100%{box-shadow:none}}
 .profit-display{background:linear-gradient(135deg,#ecfdf5,#d1fae5);
   border:2px solid #a7f3d0;padding:10px 12px;border-radius:10px;
   display:flex;justify-content:space-between;align-items:center;
@@ -666,7 +690,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       <span class="icon">🧹</span> مسح البيانات المحلية
     </button>
   </nav>
-  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.1</div>
+  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.2</div>
 </aside>
 
 <main class="main">
@@ -787,7 +811,32 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       </div>
       <form id="addProductForm" novalidate>
         <div class="form-section">
-          <div class="form-section-title"><span class="num">1</span> المعلومات الأساسية</div>
+          <div class="form-section-title"><span class="num">1</span> الصور <span style="font-size:10px;font-weight:700;color:#94a3b8;">— ابدأ من هنا</span></div>
+          <div class="form-field">
+            <label>صور المنتج <span class="req">*</span> <span class="opt">(1-5)</span></label>
+            <div class="images-input-wrapper" onclick="document.getElementById('pf-images-input').click()">
+              <div class="images-upload-icon">📸</div>
+              <div class="images-upload-text">اضغط لاختيار الصور</div>
+              <div class="images-upload-hint">PNG, JPG, WEBP — حتى 5 صور</div>
+              <input type="file" id="pf-images-input" accept="image/*" multiple onchange="handleImages(event)">
+            </div>
+            <div class="images-preview" id="pf-images-preview"></div>
+            <div class="chz-ai-fill" id="pf-ai-box">
+              <div class="chz-ai-head">
+                <span class="chz-ai-icon">✨</span>
+                <div>
+                  <b>تعبئة ذكية من الصور</b>
+                  <small>الذكاء الاصطناعي يقرأ الصور ويكتب الاسم والوصف والمميزات تلقائياً — ويمكنك تعديلها كما تريد.</small>
+                </div>
+                <button type="button" class="chz-ai-btn" id="pf-ai-btn" onclick="chzAiRefill()">توليد الآن</button>
+              </div>
+              <div class="chz-ai-status" id="pf-ai-status">ارفع صورة وسيبدأ التوليد تلقائياً.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title"><span class="num">2</span> المعلومات الأساسية</div>
           <div class="form-field">
             <label for="pf-name">📝 اسم المنتج <span class="req">*</span></label>
             <input type="text" id="pf-name" placeholder="مثال: iPhone 15 Pro Max" required>
@@ -837,7 +886,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">2</span> التسعير</div>
+          <div class="form-section-title"><span class="num">3</span> التسعير</div>
           <div class="form-row two">
             <div class="form-field">
               <label for="pf-currency">💱 العملة <span class="req">*</span></label>
@@ -881,7 +930,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">3</span> المخزون</div>
+          <div class="form-section-title"><span class="num">4</span> المخزون</div>
           <div class="form-row three">
             <div class="form-field">
               <label for="pf-stock">📦 المخزون <span class="req">*</span></label>
@@ -903,7 +952,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">4</span> المقاسات</div>
+          <div class="form-section-title"><span class="num">5</span> المقاسات</div>
           <div class="form-field">
             <label>مقاسات الملابس (XS - XXL)</label>
             <div class="sizes-grid">
@@ -969,7 +1018,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">4b</span> ذاكرة وسعة التخزين (للهواتف)</div>
+          <div class="form-section-title"><span class="num">5b</span> ذاكرة وسعة التخزين (للهواتف)</div>
           <div class="form-field">
             <label>ذاكرة الوصول (RAM)</label>
             <div class="sizes-grid" id="ramGrid">
@@ -1000,7 +1049,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">4c</span> أوزان السوبر ماركت (1 - 50 كجم)</div>
+          <div class="form-section-title"><span class="num">5c</span> أوزان السوبر ماركت (1 - 50 كجم)</div>
           <div class="form-field">
             <label>اختر الأوزان المتوفرة</label>
             <div class="sizes-grid" id="weightGrid"></div>
@@ -1010,7 +1059,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         </div>
 
         <div class="form-section">
-          <div class="form-section-title"><span class="num">5</span> الألوان (تُربط بالصور)</div>
+          <div class="form-section-title"><span class="num">6</span> الألوان (تُربط بالصور)</div>
           <div class="form-field">
             <label>ربط اللون بصورة (إجباري عند إضافة لون)</label>
             <small style="color:#64748b; font-size:11px; display:block; margin-bottom:8px;">
@@ -1018,20 +1067,6 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
             </small>
             <div class="colors-list" id="colorsList" style="margin-top:6px;"></div>
             <small style="color:#94a3b8; font-size:10.5px; display:block; margin-top:6px;">الألوان المكتشفة من الصور (تُحفظ في المنتج وclient).</small>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <div class="form-section-title"><span class="num">6</span> الصور</div>
-          <div class="form-field">
-            <label>صور المنتج <span class="req">*</span> <span class="opt">(1-5)</span></label>
-            <div class="images-input-wrapper" onclick="document.getElementById('pf-images-input').click()">
-              <div class="images-upload-icon">📸</div>
-              <div class="images-upload-text">اضغط لاختيار الصور</div>
-              <div class="images-upload-hint">PNG, JPG, WEBP — حتى 5</div>
-              <input type="file" id="pf-images-input" accept="image/*" multiple onchange="handleImages(event)">
-            </div>
-            <div class="images-preview" id="pf-images-preview"></div>
           </div>
         </div>
 
@@ -3637,7 +3672,7 @@ async function handleImages(event){
     if (!file.type.startsWith('image/')) continue;
     try {
       var url = await uploadToWorker(file);
-      state.images.push({ url: url, name: file.name });
+      state.images.push({ url: url, name: file.name, _file: file });
       uploaded++;
       renderImages();
       uploadIndicator.textContent = '⏳ تم رفع ' + uploaded + ' من ' + files.length + '...';
@@ -3649,7 +3684,10 @@ async function handleImages(event){
 
   if (uploadIndicator.parentNode) uploadIndicator.remove();
 
-  if (uploaded > 0) showToast('✅ تم رفع ' + uploaded + ' صورة', 'success');
+  if (uploaded > 0) {
+    showToast('✅ تم رفع ' + uploaded + ' صورة', 'success');
+    if (!state.editingProductId) chzAiFillProduct(false);
+  }
   if (failed > 0) showToast('⚠️ فشل رفع ' + failed + ' صورة', 'error');
 
   event.target.value = '';
@@ -3660,6 +3698,9 @@ function removeImage(index){
   if (index < 0 || index >= state.images.length) return;
   state.images.splice(index, 1);
   renderImages();
+  if (state.images.length === 0 && typeof chzAiStatus === 'function') {
+    chzAiStatus('ارفع صورة وسيبدأ التوليد تلقائياً.', '');
+  }
 }
 
 function renderImages(){
@@ -3692,6 +3733,320 @@ function renderImages(){
     addVariantEditors.weight.sync();
     addVariantEditors.weight.renderList();
   }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ✨ التعبئة الذكية: يقرأ صور المنتج ويكتب الاسم/الوصف/المميزات
+//    الموظف يستطيع تعديل كل شيء بعد التوليد — لا شيء مقفول.
+// ═══════════════════════════════════════════════════════════
+var _chzAiBusy = false;
+var _chzAiCfgCache = null;
+var _chzAiRunId = 0;
+
+function chzAiStatus(text, kind) {
+  var el = document.getElementById('pf-ai-status');
+  if (!el) return;
+  el.className = 'chz-ai-status' + (kind ? ' ' + kind : '');
+  if (kind === 'busy') {
+    el.innerHTML = '<span class="chz-ai-dot"></span>' + chzEsc(text);
+  } else {
+    el.textContent = text;
+  }
+}
+
+function chzAiSetButton(busy) {
+  var b = document.getElementById('pf-ai-btn');
+  if (!b) return;
+  b.disabled = !!busy;
+  b.textContent = busy ? 'جارٍ التوليد...' : 'توليد الآن';
+}
+
+function chzAiReset() {
+  _chzAiBusy = false;
+  _chzAiRunId++;
+  chzAiSetButton(false);
+  chzAiStatus('ارفع صورة وسيبدأ التوليد تلقائياً.', '');
+}
+
+function chzAiFlash(el) {
+  if (!el) return;
+  el.classList.remove('chz-ai-flash');
+  void el.offsetWidth;
+  el.classList.add('chz-ai-flash');
+  setTimeout(function(){ el.classList.remove('chz-ai-flash'); }, 1600);
+}
+
+// قراءة مفتاح Gemini من نفس مستند الإعدادات الذي يستخدمه تطبيق المتجر
+function chzAiConfig() {
+  if (_chzAiCfgCache) return Promise.resolve(_chzAiCfgCache);
+  function finish(key, model) {
+    if (!key) return null;
+    _chzAiCfgCache = { key: String(key).trim(), model: String(model || '').trim() };
+    return _chzAiCfgCache;
+  }
+  return new Promise(function(resolve) {
+    var done = false;
+    function ok(key, model) { if (!done) { done = true; resolve(finish(key, model)); } }
+    function viaRest() {
+      try {
+        var pid = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) || 'cheezan-app';
+        fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(pid) +
+              '/databases/(default)/documents/config/ai')
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .then(function(j){
+            var f = j && j.fields || {};
+            ok(f.geminiKey && f.geminiKey.stringValue, f.geminiModel && f.geminiModel.stringValue);
+          })
+          .catch(function(){ ok(null); });
+      } catch (e) { ok(null); }
+    }
+    try {
+      if (typeof db !== 'undefined' && db && db.collection) {
+        db.collection('config').doc('ai').get().then(function(snap){
+          if (!snap.exists) return viaRest();
+          var d = snap.data() || {};
+          ok(d.geminiKey || d.key || d.apiKey, d.geminiModel);
+        }).catch(viaRest);
+      } else {
+        viaRest();
+      }
+    } catch (e) { viaRest(); }
+  });
+}
+
+// تصغير الصورة وتحويلها إلى base64 خفيف قبل إرسالها للذكاء الاصطناعي
+function chzAiFileInline(file) {
+  return new Promise(function(resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() {
+      try {
+        URL.revokeObjectURL(url);
+        var w = img.width, h = img.height, maxDim = 900;
+        if (!w || !h) throw new Error('bad image');
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        var dataUrl = c.toDataURL('image/jpeg', 0.8);
+        resolve({ mime_type: 'image/jpeg', data: (dataUrl.split(',')[1] || '') });
+      } catch (e) { reject(e); }
+    };
+    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('image load')); };
+    img.src = url;
+  });
+}
+
+function chzAiParseJson(text) {
+  if (!text) return null;
+  var s = String(text).replace(/```json/gi, '').replace(/```/g, '').trim();
+  var a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a > -1 && b > a) s = s.slice(a, b + 1);
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function chzAiFetchModel(model, key, payload, timeoutMs) {
+  return new Promise(function(resolve, reject) {
+    var done = false;
+    var timer = setTimeout(function() {
+      if (done) return;
+      done = true;
+      reject(new Error('timeout'));
+    }, timeoutMs || 45000);
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function(res) {
+      return res.text().then(function(t) {
+        if (done) return;
+        if (!res.ok) {
+          done = true; clearTimeout(timer);
+          var err = new Error('HTTP ' + res.status);
+          err.status = res.status;
+          reject(err);
+          return;
+        }
+        var data;
+        try { data = JSON.parse(t); } catch (e) {
+          done = true; clearTimeout(timer); reject(e); return;
+        }
+        var cand = data.candidates && data.candidates[0];
+        var parts = cand && cand.content && cand.content.parts;
+        var out = parts ? parts.map(function(p){ return p.text || ''; }).join('') : '';
+        done = true; clearTimeout(timer);
+        if (!out) { reject(new Error('empty')); return; }
+        resolve(out);
+      });
+    }).catch(function(e) {
+      if (done) return;
+      done = true; clearTimeout(timer); reject(e);
+    });
+  });
+}
+
+async function chzAiGenerate(cfg, parts) {
+  var models = [];
+  function add(m) { m = String(m || '').trim(); if (m && models.indexOf(m) === -1) models.push(m); }
+  add(cfg.model);
+  ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'].forEach(add);
+  var payload = {
+    contents: [{ parts: parts }],
+    generationConfig: {
+      temperature: 0.45,
+      maxOutputTokens: 1200,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          description: { type: 'STRING' },
+          features: { type: 'ARRAY', items: { type: 'STRING' } }
+        },
+        required: ['name', 'description', 'features']
+      }
+    }
+  };
+  var lastErr = null;
+  for (var i = 0; i < models.length; i++) {
+    try {
+      return await chzAiFetchModel(models[i], cfg.key, payload, 50000);
+    } catch (e) {
+      lastErr = e;
+      console.warn('[AI] model failed:', models[i], e && e.message);
+    }
+  }
+  throw lastErr || new Error('AI failed');
+}
+
+function chzAiCategoryLabel() {
+  var lock = document.getElementById('catLockName');
+  var cat = lock ? String(lock.textContent || '').trim() : '';
+  if (!cat || cat === '—') {
+    var opt = document.querySelector('#pf-subcat option:checked');
+    cat = opt ? String(opt.textContent || '').trim() : '';
+  }
+  return cat;
+}
+
+async function chzAiFillProduct(force) {
+  if (_chzAiBusy) return;
+  var imgs = (state.images || []).filter(function(i){ return i && i._file; });
+  if (!imgs.length) {
+    chzAiStatus('ارفع صورة أولاً ليبدأ التوليد التلقائي.', '');
+    return;
+  }
+  if (state.editingProductId && !force) return;
+
+  var nameEl = document.getElementById('pf-name');
+  var descEl = document.getElementById('pf-desc');
+  var featEl = document.getElementById('pf-features');
+  if (!nameEl || !descEl || !featEl) return;
+
+  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim();
+  if (!need) {
+    chzAiStatus('الحقول مكتملة — اضغط «توليد الآن» لإعادة الكتابة من الصور.', '');
+    return;
+  }
+
+  var runId = ++_chzAiRunId;
+  _chzAiBusy = true;
+  chzAiSetButton(true);
+  chzAiStatus('الذكاء الاصطناعي يقرأ الصور ويكتب البيانات...', 'busy');
+
+  try {
+    var cfg = await chzAiConfig();
+    if (runId !== _chzAiRunId) return;
+    if (!cfg || !cfg.key) {
+      chzAiStatus('الذكاء الاصطناعي غير مهيأ حالياً — اكتب البيانات يدوياً.', 'warn');
+      return;
+    }
+
+    var selected = imgs.slice(0, 4);
+    var parts = [];
+    for (var i = 0; i < selected.length; i++) {
+      try {
+        var inline = await chzAiFileInline(selected[i]._file);
+        if (inline.data) parts.push({ inline_data: inline });
+      } catch (e) { console.warn('[AI] image prep', e); }
+    }
+    if (!parts.length) throw new Error('no images');
+
+    var cat = chzAiCategoryLabel();
+    var sub = document.getElementById('pf-subcat');
+    var subName = sub && sub.value ? (sub.options[sub.selectedIndex] || {}).text || '' : '';
+    var brand = document.getElementById('pf-brand');
+    var brandName = brand && brand.value ? brand.value : '';
+    var prompt =
+      'أنت كاتب محتوى تسويقي عربي لمتجر CHIZEN في اليمن. حلّل ' +
+      (parts.length > 1 ? 'صور المنتج (زوايا متعددة لنفس المنتج)' : 'صورة المنتج') +
+      ' واكتب بطاقة منتج عربية دقيقة وجاذبة.\n' +
+      (cat ? 'القسم: ' + cat + '\n' : '') +
+      (subName ? 'القسم الفرعي: ' + subName + '\n' : '') +
+      (brandName ? 'الماركة إن كانت مطابقة: ' + brandName + '\n' : '') +
+      'الشروط:\n' +
+      '1) الاسم: اسم تجاري قصير (3 إلى 10 كلمات)، يذكر الماركة أو النوع أو الموديل إن كان واضحاً في الصورة. بدون سعر وبدون علامات مبالغة.\n' +
+      '2) الوصف: من جملتين إلى أربع جمل عربية بسيطة وجذابة، تصف المنتج واستخدامه وما يميزه مما يظهر فعلاً في الصور.\n' +
+      '3) المميزات: من 4 إلى 6 نقاط قصيرة، كل نقطة في عنصر مستقل داخل مصفوفة، واقعية ومستندة إلى الصورة.\n' +
+      '4) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً.\n' +
+      'أعد JSON فقط بالحقول: name, description, features.';
+
+    parts.unshift({ text: prompt });
+    var raw = await chzAiGenerate(cfg, parts);
+    if (runId !== _chzAiRunId) return;
+    var obj = chzAiParseJson(raw);
+    if (!obj || !obj.name) throw new Error('bad json');
+
+    var feats = obj.features;
+    if (Array.isArray(feats)) {
+      feats = feats.map(function(x){ return String(x || '').trim(); }).filter(Boolean).join('\n');
+    } else if (typeof feats === 'string') {
+      feats = feats.split(/\n|•|;/).map(function(x){ return x.trim(); }).filter(Boolean).join('\n');
+    } else {
+      feats = '';
+    }
+
+    var filled = [];
+    if ((force || !nameEl.value.trim()) && obj.name) {
+      nameEl.value = String(obj.name).trim();
+      chzAiFlash(nameEl);
+      filled.push('الاسم');
+    }
+    if ((force || !descEl.value.trim()) && obj.description) {
+      descEl.value = String(obj.description).trim();
+      chzAiFlash(descEl);
+      filled.push('الوصف');
+    }
+    if ((force || !featEl.value.trim()) && feats) {
+      featEl.value = feats;
+      chzAiFlash(featEl);
+      filled.push('المميزات');
+    }
+
+    if (filled.length) {
+      chzAiStatus('✅ تمت تعبئة ' + filled.join(' + ') + ' من الصور — عدّل ما تريد ثم أكمل.', 'ok');
+      if (typeof showToast === 'function') showToast('✨ تم التوليد — يمكنك التعديل', 'success');
+    } else {
+      chzAiStatus('لم يتم تغيير الحقول المملوءة. استخدم «توليد الآن» لإعادة الكتابة.', '');
+    }
+  } catch (e) {
+    console.warn('[AI] fill failed:', e);
+    if (runId === _chzAiRunId) {
+      chzAiStatus('تعذّر التوليد الآن — يمكنك كتابة البيانات يدوياً أو المحاولة مجدداً.', 'warn');
+    }
+  } finally {
+    _chzAiBusy = false;
+    if (runId === _chzAiRunId) chzAiSetButton(false);
+  }
+}
+
+function chzAiRefill() {
+  chzAiFillProduct(true);
 }
 
 var PREDEFINED_COLORS = [
@@ -4247,6 +4602,7 @@ function resetForm(){
     ['ram','storage','weight'].forEach(function(k){ if (addVariantEditors[k]) addVariantEditors[k].refresh(); });
   }
   renderColors(); renderImages(); calcProfit(); calculateAutoRates(); renderRecentProducts();
+  if (typeof chzAiReset === 'function') chzAiReset();
 }
 
 // ============================================
