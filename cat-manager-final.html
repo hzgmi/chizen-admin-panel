@@ -391,6 +391,38 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
 .chz-ai-flash{animation:chzAiFlash 1.5s ease}
 @keyframes chzAiFlash{0%{box-shadow:0 0 0 0 rgba(236,42,121,.55);border-color:#ec2a79}
   60%{box-shadow:0 0 0 5px rgba(236,42,121,0)}100%{box-shadow:none}}
+/* صور التعديل */
+.ep-img-card{position:relative;width:88px;height:88px;border-radius:9px;overflow:hidden;
+  border:2px solid var(--border);background:var(--light);flex:0 0 auto}
+.ep-img-card.is-main{border-color:var(--primary);box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+.ep-img-card img{width:100%;height:100%;object-fit:cover}
+.ep-main-badge{position:absolute;bottom:3px;right:3px;background:var(--success);color:#fff;
+  font-size:8px;font-weight:900;padding:1px 5px;border-radius:5px}
+.ep-img-btn{position:absolute;width:20px;height:20px;border-radius:50%;border:2px solid #fff;
+  cursor:pointer;font-size:9px;font-weight:900;display:flex;align-items:center;
+  justify-content:center;padding:0;line-height:1}
+.ep-img-del{top:3px;right:3px;background:var(--danger);color:#fff}
+.ep-img-main{top:3px;left:3px;background:#f59e0b;color:#fff}
+.ep-color-row{display:flex;align-items:center;gap:8px;padding:6px 8px;
+  border:1px solid var(--border);border-radius:8px;margin-bottom:5px;font-size:11px}
+.ep-color-thumb{width:30px;height:30px;border-radius:6px;object-fit:cover;border:1px solid var(--border)}
+.ep-color-dot{width:16px;height:16px;border-radius:50%;border:2px solid #fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);flex:0 0 auto}
+/* جدول المواصفات */
+.spec-table-wrap{overflow:hidden;border:1px solid var(--border);border-radius:8px;
+  margin-bottom:8px;background:#fff}
+.spec-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.spec-table th{background:#f1f5f9;color:#475569;font-size:10.5px;font-weight:900;
+  text-align:right;padding:6px 8px;border-bottom:1px solid var(--border)}
+.spec-table td{padding:4px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.spec-table tbody tr:last-child td{border-bottom:none}
+.spec-table input{width:100%;box-sizing:border-box;padding:7px 8px;
+  border:1px solid #e2e8f0;border-radius:6px;font-size:12px;background:#fbfcfe}
+.spec-table input:focus{outline:none;border-color:var(--primary);background:#fff}
+.spec-table .spec-del-col{width:34px;text-align:center}
+.spec-del{width:24px;height:24px;border-radius:6px;border:none;background:#fee2e2;
+  color:#b91c1c;font-size:14px;font-weight:900;line-height:1;cursor:pointer;padding:0}
+.spec-del:hover{background:#fecaca}
 .profit-display{background:linear-gradient(135deg,#ecfdf5,#d1fae5);
   border:2px solid #a7f3d0;padding:10px 12px;border-radius:10px;
   display:flex;justify-content:space-between;align-items:center;
@@ -690,7 +722,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       <span class="icon">🧹</span> مسح البيانات المحلية
     </button>
   </nav>
-  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.2</div>
+  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.3</div>
 </aside>
 
 <main class="main">
@@ -880,7 +912,14 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
           </div>
           <div class="form-field">
             <label>📋 المواصفات (جدول)</label>
-            <div id="pf-specs-list" style="margin-bottom:8px;"></div>
+            <div class="spec-table-wrap">
+              <table class="spec-table">
+                <thead>
+                  <tr><th>المواصفة</th><th>القيمة</th><th class="spec-del-col"></th></tr>
+                </thead>
+                <tbody id="pf-specs-list"></tbody>
+              </table>
+            </div>
             <button type="button" onclick="addSpecRow()" style="padding:8px 12px; background:#eff6ff; color:#2563eb; border:1px dashed #bfdbfe; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; width:100%;">➕ إضافة مواصفة</button>
           </div>
         </div>
@@ -990,14 +1029,14 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
           <div class="form-field">
             <label>مقاسات الأحذية (38 - 45)</label>
             <div class="sizes-grid" id="shoeSizesGrid">
-              <button type="button" class="size-btn" data-size="38">38</button>
-              <button type="button" class="size-btn" data-size="39">39</button>
-              <button type="button" class="size-btn" data-size="40">40</button>
-              <button type="button" class="size-btn" data-size="41">41</button>
-              <button type="button" class="size-btn" data-size="42">42</button>
-              <button type="button" class="size-btn" data-size="43">43</button>
-              <button type="button" class="size-btn" data-size="44">44</button>
-              <button type="button" class="size-btn" data-size="45">45</button>
+              <button type="button" class="size-btn" data-shoe-size="38">38</button>
+              <button type="button" class="size-btn" data-shoe-size="39">39</button>
+              <button type="button" class="size-btn" data-shoe-size="40">40</button>
+              <button type="button" class="size-btn" data-shoe-size="41">41</button>
+              <button type="button" class="size-btn" data-shoe-size="42">42</button>
+              <button type="button" class="size-btn" data-shoe-size="43">43</button>
+              <button type="button" class="size-btn" data-shoe-size="44">44</button>
+              <button type="button" class="size-btn" data-shoe-size="45">45</button>
             </div>
           </div>
           <div class="form-field">
@@ -3042,27 +3081,290 @@ function downloadCSV(content, filename){
 // ===== تعديل المنتج =====
 // ============================================
 
-async function removeEditImage(index) {
-  var p = products.find(x => x.id === state.editingProductId);
-  if (!p || !Array.isArray(p.images)) return;
-  var removed = p.images.splice(index, 1)[0];
-  var removedUrl = chzImageUrl(removed);
-  if (Array.isArray(p.imageColors)) {
-    p.imageColors = p.imageColors.filter(function(c){ return !c || c.url !== removedUrl; });
+// ─── أدوات جدول المواصفات ───
+function chzSpecPairs(specs) {
+  if (!specs) return [];
+  if (Array.isArray(specs)) {
+    return specs.map(function(s){
+      if (!s) return null;
+      if (typeof s === 'string') return { key: s, value: '' };
+      return { key: s.key || s.name || s.label || '', value: s.value || s.val || '' };
+    }).filter(function(s){ return s && (s.key || s.value); });
   }
-  try {
-    await db.collection('products').doc(p.id).update({ images: p.images, imageColors: p.imageColors || [] });
-    editProduct(p.id); // إعادة فتح النموذج
-    showToast('✅ تم حذف الصورة', 'success');
-  } catch(e) {
-    showToast('❌ فشل الحذف: ' + e.message, 'error');
+  if (typeof specs === 'object') {
+    return Object.keys(specs).map(function(k){ return { key: k, value: specs[k] }; });
+  }
+  return [];
+}
+
+function chzEditSpecRow(key, value) {
+  var list = document.getElementById('ep-specs-list');
+  if (!list) return;
+  var row = document.createElement('tr');
+  row.innerHTML = '<td><input type="text" class="spec-key" placeholder="مثل: البطارية" value="' + chzEsc(key || '') + '"></td>' +
+                  '<td><input type="text" class="spec-val" placeholder="مثل: 5000mAh" value="' + chzEsc(value || '') + '"></td>' +
+                  '<td class="spec-del-col"><button type="button" class="spec-del" onclick="this.closest(\'tr\').remove()" title="حذف">×</button></td>';
+  list.appendChild(row);
+}
+
+function chzEditGetSpecs() {
+  var list = document.getElementById('ep-specs-list');
+  var specs = {};
+  if (!list) return specs;
+  list.querySelectorAll('tr').forEach(function(row) {
+    var k = row.querySelector('.spec-key');
+    var v = row.querySelector('.spec-val');
+    if (k && v && k.value.trim() && v.value.trim()) specs[k.value.trim()] = v.value.trim();
+  });
+  return specs;
+}
+
+// ─── أدوات الإضافات / الملحقات ───
+function chzAddonPairs(addons) {
+  if (!Array.isArray(addons)) return [];
+  return addons.map(function(a){
+    if (!a) return null;
+    if (typeof a === 'string') return { name: a, price: 0, stock: 0 };
+    return { name: a.name || a.title || '', price: a.price || 0, stock: a.stock || 0 };
+  }).filter(function(a){ return a && a.name; });
+}
+
+function chzEditAddonRow(name, price, stock) {
+  var list = document.getElementById('ep-addons-list');
+  if (!list) return;
+  var row = document.createElement('div');
+  row.style.cssText = 'display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:6px; margin-bottom:6px; align-items:center;';
+  row.innerHTML = '<input type="text" class="addon-name" placeholder="اسم الملحق" value="' + chzEsc(name || '') + '" style="min-width:0; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:12px;">' +
+                  '<input type="number" class="addon-price" placeholder="السعر" value="' + chzEsc(price || '') + '" min="0" step="0.01" style="min-width:0; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:12px;">' +
+                  '<input type="number" class="addon-stock" placeholder="المخزون" value="' + chzEsc(stock || '') + '" min="0" style="min-width:0; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:12px;">' +
+                  '<button type="button" onclick="this.parentNode.remove()" style="padding:8px 10px; background:#ef4444; color:#fff; border:none; border-radius:6px; font-size:12px; cursor:pointer;">×</button>';
+  list.appendChild(row);
+}
+
+function chzEditGetAddons() {
+  var list = document.getElementById('ep-addons-list');
+  var addons = [];
+  if (!list) return addons;
+  list.querySelectorAll('div').forEach(function(row) {
+    var n = row.querySelector('.addon-name');
+    var p = row.querySelector('.addon-price');
+    var s = row.querySelector('.addon-stock');
+    if (n && n.value.trim()) {
+      addons.push({ name: n.value.trim(), price: parseFloat(p && p.value) || 0, stock: parseInt(s && s.value) || 0 });
+    }
+  });
+  return addons;
+}
+
+// ─── مقاسات التعديل ───
+function chzEditSizeButtons(values, selected, attr) {
+  var sel = selected || [];
+  return (values || []).map(function(v){
+    return '<button type="button" class="size-btn ep-size-btn' + (sel.indexOf(v) > -1 ? ' selected' : '') + '" ' + attr + '="' + chzEsc(v) + '">' + chzEsc(v) + '</button>';
+  }).join('');
+}
+
+function chzEditSelected(attr) {
+  var out = [];
+  document.querySelectorAll('#editModalBody .ep-size-btn.selected[' + attr + ']').forEach(function(b){
+    out.push(b.getAttribute(attr));
+  });
+  return out;
+}
+
+// ─── الأسعار والربح في التعديل ───
+function chzEditCalcRates() {
+  var priceEl = document.getElementById('ep-price');
+  var curEl = document.getElementById('ep-currency');
+  if (!priceEl || !curEl) return;
+  var price = parseFloat(priceEl.value) || 0;
+  var cur = curEl.value || 'YER';
+  var rates = state.exchangeRates || { SAR: 135, USD: 505 };
+  var yer = cur === 'SAR' ? price * (rates.SAR || 135) : (cur === 'USD' ? price * (rates.USD || 505) : price);
+  var y = document.getElementById('ep-rate-yer');
+  var s = document.getElementById('ep-rate-sar');
+  var u = document.getElementById('ep-rate-usd');
+  if (y) y.textContent = Math.round(yer);
+  if (s) s.textContent = (yer / (rates.SAR || 135)).toFixed(2);
+  if (u) u.textContent = (yer / (rates.USD || 505)).toFixed(2);
+}
+
+function chzEditCalcProfit() {
+  var price = parseFloat((document.getElementById('ep-price') || {}).value) || 0;
+  var cost = parseFloat((document.getElementById('ep-cost') || {}).value) || 0;
+  var el = document.getElementById('ep-profit-display');
+  var box = document.getElementById('ep-profit-box');
+  if (!el) return;
+  if (price > 0 && cost > 0) {
+    var profit = price - cost;
+    var margin = ((profit / price) * 100).toFixed(1);
+    el.textContent = profit.toFixed(2) + ' (' + margin + '%)';
+    el.style.color = profit >= 0 ? '#047857' : '#b91c1c';
+    if (box) box.classList.toggle('negative', profit < 0);
+  } else {
+    el.textContent = '—';
+    el.style.color = '#64748b';
+    if (box) box.classList.remove('negative');
   }
 }
 
-function editProduct(id){
+// ─── صور التعديل (تُحفظ عند الضغط على حفظ) ───
+function renderEditImages() {
+  var wrap = document.getElementById('ep-images-list');
+  if (!wrap) return;
+  var imgs = window.__epImages || [];
+  if (!imgs.length) {
+    wrap.innerHTML = '<div style="color:#94a3b8; font-size:12px;">لا توجد صور — أضف صورة واحدة على الأقل.</div>';
+  } else {
+    wrap.innerHTML = imgs.map(function(url, i) {
+      return '<div class="ep-img-card' + (i === 0 ? ' is-main' : '') + '">' +
+        '<img src="' + chzEsc(chzImageUrl(url)) + '" alt="صورة ' + (i + 1) + '">' +
+        (i === 0 ? '<span class="ep-main-badge">رئيسية</span>' : '') +
+        (i > 0 ? '<button type="button" class="ep-img-btn ep-img-main" onclick="chzEditSetMain(' + i + ')" title="تعيين كصورة رئيسية">⭐</button>' : '') +
+        '<button type="button" class="ep-img-btn ep-img-del" onclick="removeEditImage(' + i + ')" title="حذف الصورة">×</button>' +
+      '</div>';
+    }).join('');
+  }
+  renderEditColors();
+}
+
+function chzEditSetMain(index) {
+  var imgs = window.__epImages || [];
+  if (index <= 0 || index >= imgs.length) return;
+  var url = imgs.splice(index, 1)[0];
+  imgs.unshift(url);
+  renderEditImages();
+}
+
+function removeEditImage(index) {
+  var imgs = window.__epImages || [];
+  if (index < 0 || index >= imgs.length) return;
+  var removed = imgs.splice(index, 1)[0];
+  if (Array.isArray(window.__epImageColors)) {
+    window.__epImageColors = window.__epImageColors.filter(function(e){ return !e || e.url !== removed; });
+  }
+  if (window.__epFiles) delete window.__epFiles[removed];
+  renderEditImages();
+  if (typeof showToast === 'function') showToast('🗑️ ستُحذف الصورة عند الحفظ', 'info');
+}
+
+// ─── ألوان التعديل مرتبطة بالصور ───
+function renderEditColors() {
+  var wrap = document.getElementById('ep-colors-list');
+  var imgs = window.__epImages || [];
+  if (!Array.isArray(window.__epImageColors)) window.__epImageColors = [];
+  window.__epImageColors = window.__epImageColors.filter(function(e){ return e && e.url && imgs.indexOf(e.url) > -1; });
+
+  if (wrap) {
+    if (!window.__epImageColors.length) {
+      wrap.innerHTML = '<small style="color:#94a3b8;font-size:10.5px;">لا توجد ألوان مرتبطة بالصور — أضف لوناً من الأسفل.</small>';
+    } else {
+      wrap.innerHTML = window.__epImageColors.map(function(e, i) {
+        var idx = imgs.indexOf(e.url);
+        var c = e.color || {};
+        return '<div class="ep-color-row">' +
+          '<img class="ep-color-thumb" src="' + chzEsc(chzImageUrl(e.url)) + '" alt="">' +
+          '<span class="ep-color-dot" style="background:' + chzEsc(c.hex || '#999') + '"></span>' +
+          '<span style="flex:1;min-width:0;">' + chzEsc(c.name || c.hex || 'لون') +
+            ' <small style="color:#94a3b8;">— صورة ' + (idx + 1) + '</small></span>' +
+          '<button type="button" onclick="chzEditRemoveColor(' + i + ')" style="padding:4px 8px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;">حذف</button>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  var sel = document.getElementById('ep-color-image');
+  if (sel) {
+    var prev = sel.value;
+    sel.innerHTML = imgs.length ? imgs.map(function(url, i) {
+      var has = window.__epImageColors.some(function(e){ return e.url === url; });
+      return '<option value="' + chzEsc(url) + '">صورة ' + (i + 1) + (has ? ' — لها لون' : '') + '</option>';
+    }).join('') : '<option value="">لا توجد صور</option>';
+    if (prev && imgs.indexOf(prev) > -1) sel.value = prev;
+  }
+}
+
+function chzEditAddColor() {
+  var sel = document.getElementById('ep-color-image');
+  var nameEl = document.getElementById('ep-color-name');
+  var hexEl = document.getElementById('ep-color-hex');
+  if (!sel || !sel.value) { showToast('⚠️ أضف صورة أولاً', 'error'); return; }
+  var name = (nameEl && nameEl.value || '').trim();
+  var hex = (hexEl && hexEl.value) || '#111827';
+  if (!name) { showToast('⚠️ اكتب اسم اللون', 'error'); return; }
+  if (!Array.isArray(window.__epImageColors)) window.__epImageColors = [];
+  var url = sel.value;
+  var existing = null;
+  window.__epImageColors.forEach(function(e){ if (e && e.url === url) existing = e; });
+  if (existing) existing.color = { name: name, hex: hex };
+  else window.__epImageColors.push({ url: url, color: { name: name, hex: hex } });
+  if (nameEl) nameEl.value = '';
+  renderEditColors();
+  showToast('🎨 تم ربط اللون بالصورة', 'success');
+}
+
+function chzEditRemoveColor(index) {
+  if (!Array.isArray(window.__epImageColors)) return;
+  if (index < 0 || index >= window.__epImageColors.length) return;
+  window.__epImageColors.splice(index, 1);
+  renderEditColors();
+}
+
+// إضافة قسم فرعي جديد من نافذة التعديل
+async function chzEditAddSubcat() {
+  var inp = document.getElementById('ep-newsub');
+  if (!inp) return;
+  var name = (inp.value || '').trim();
+  if (!name) { showToast('⚠️ اكتب اسم القسم الفرعي', 'error'); return; }
+  var cat = resolveSubcatKey(state.cat);
+  var key = name.toLowerCase().replace(/\s+/g, '_').replace(/[^\w\u0600-\u06FF_]/g, '').slice(0, 40) || ('sub_' + Date.now());
+  var subs = currentSubcats();
+  var exists = subs.some(function(s) { return s.key === key || s.name === name; });
+  if (!exists) subs.push({ key: key, name: name });
+
+  try {
+    var doc = await db.collection('config').doc('categories').get();
+    var data = doc.exists ? (doc.data() || {}) : {};
+    var arr = Array.isArray(data.list) ? data.list.slice() : [];
+    var idx = -1;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && resolveSubcatKey(arr[i].key) === cat) { idx = i; break; }
+    }
+    if (idx > -1) arr[idx].subs = subs;
+    else arr.push({ key: cat, name: cat, subs: subs });
+    await db.collection('config').doc('categories').set({ list: arr }, { merge: true });
+    state.dbSubcats = state.dbSubcats || {};
+    state.dbSubcats[cat] = subs;
+    showToast('✅ تمت إضافة القسم الفرعي', 'success');
+  } catch (e) {
+    console.warn('[edit subcat] save failed:', e && e.message);
+    showToast('⚠️ حُفظ محلياً فقط: ' + (e.message || ''), 'error');
+  }
+
+  inp.value = '';
+  var sel = document.getElementById('ep-subcat');
+  if (sel) {
+    sel.innerHTML = '<option value="">— بدون قسم فرعي —</option>' + subs.map(function(s) {
+      return '<option value="' + chzEsc(s.key) + '">' + chzEsc(s.name) + '</option>';
+    }).join('');
+    sel.value = key;
+  }
+}
+
+// ============================================
+// ===== نافذة تعديل المنتج =====
+// ============================================
+function editProduct(id) {
   const p = products.find(x => x.id === id);
-  if(!p) return;
+  if (!p) return;
   state.editingProductId = id;
+
+  window.__epImages = (p.images || []).map(chzImageUrl).filter(Boolean);
+  if (p.img && window.__epImages.indexOf(p.img) === -1) window.__epImages.unshift(p.img);
+  window.__epImageColors = Array.isArray(p.imageColors) ? p.imageColors.map(function(e){
+    return e ? { url: chzImageUrl(e.url), color: { name: (e.color && e.color.name) || '', hex: (e.color && e.color.hex) || '' } } : null;
+  }).filter(Boolean) : [];
+  window.__epFiles = {};
 
   var brandList = getCategoryBrands(state.cat).map(function(b){ return b.en; });
   if (p.brand && brandList.indexOf(p.brand) === -1) brandList.unshift(p.brand);
@@ -3070,72 +3372,204 @@ function editProduct(id){
   if (p.supplier && !supplierList.some(function(s){ return s.id === p.supplier; })) {
     supplierList.unshift({ id: p.supplier, name: p.supplier });
   }
-  var editImagesHtml = (p.images || []).map(function(img, i) {
-    var src = chzImageUrl(img);
-    return '<div style="position:relative; width:80px; height:80px; border-radius:8px; overflow:hidden; border:1px solid #ddd;"><img src="' + chzEsc(src) + '" style="width:100%; height:100%; object-fit:cover;"><button onclick="removeEditImage(' + i + ')" style="position:absolute; top:2px; right:2px; background:#ef4444; color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer; padding:0;">×</button></div>';
+
+  var subs = currentSubcats();
+  var subOpts = '<option value="">— بدون قسم فرعي —</option>' + subs.map(function(s){
+    return '<option value="' + chzEsc(s.key) + '"' + (p.subcat === s.key ? ' selected' : '') + '>' + chzEsc(s.name) + '</option>';
   }).join('');
+
+  var clothing = ['XS','S','M','L','XL','XXL'];
+  (p.sizes || []).forEach(function(v){ if (clothing.indexOf(v) === -1) clothing.push(v); });
+  var kids = ['0-4 أسابيع','1-3 أشهر','3-6 أشهر','6-9 أشهر','9-12 أشهر','18 شهر','سنتان','3 سنوات','4 سنوات','5 سنوات','6 سنوات','7 سنوات','8 سنوات','9 سنوات','10 سنوات','11 سنة','12 سنة'];
+  (p.kidSizes || []).forEach(function(v){ if (kids.indexOf(v) === -1) kids.push(v); });
+  var shoes = ['38','39','40','41','42','43','44','45'];
+  (p.shoeSizes || []).forEach(function(v){ if (shoes.indexOf(v) === -1) shoes.push(v); });
+
+  var featText = Array.isArray(p.features) ? p.features.join('\n') : String(p.features || '');
+  var currency = p.currency || 'YER';
 
   const body = document.getElementById('editModalBody');
   body.innerHTML = `
     <div class="form-section">
-      <div class="form-section-title"><span class="num">1</span> المعلومات</div>
+      <div class="form-section-title"><span class="num">1</span> الصور</div>
+      <div class="form-field">
+        <div id="ep-images-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;"></div>
+        <label>➕ إضافة صور (حتى 5 صور كحد أقصى)</label>
+        <input type="file" id="ep-new-image" accept="image/*" multiple style="padding:8px; border:1px dashed #ccc; border-radius:8px; width:100%; box-sizing:border-box;">
+        <small style="color:#64748b; font-size:11px;">⭐ لتعيين الصورة الرئيسية، و× للحذف. تُحفظ تغييرات الصور عند الضغط على «حفظ».</small>
+        <div id="ep-upload-status" style="font-size:11px;font-weight:700;color:#7c3aed;margin-top:5px;"></div>
+      </div>
+      <div class="chz-ai-fill">
+        <div class="chz-ai-head">
+          <span class="chz-ai-icon">✨</span>
+          <div>
+            <b>تعبئة ذكية من الصور</b>
+            <small>يقرأ الذكاء الاصطناعي صور المنتج ويعيد كتابة الاسم والوصف والمميزات — ويمكنك تعديلها بعد ذلك.</small>
+          </div>
+          <button type="button" class="chz-ai-btn" id="ep-ai-btn" onclick="chzAiEditRefill()">توليد الآن</button>
+        </div>
+        <div class="chz-ai-status" id="ep-ai-status">اضغط «توليد الآن» لكتابة البيانات من صور المنتج.</div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title"><span class="num">2</span> المعلومات الأساسية</div>
       <div class="form-field">
         <label>📝 الاسم <span class="req">*</span></label>
-        <input type="text" id="ep-name" value="${chzEsc(p.name)}">
+        <input type="text" id="ep-name" value="${chzEsc(p.name || '')}">
       </div>
       <div class="form-row two">
         <div class="form-field">
           <label>🏷️ الماركة</label>
           <select id="ep-brand">
             <option value="">-- اختر --</option>
-            ${brandList.map(b =>
-              `<option value="${chzEsc(b)}" ${p.brand===b?'selected':''}>${chzEsc(b)}</option>`
-            ).join('')}
+            ${brandList.map(b => `<option value="${chzEsc(b)}" ${p.brand===b?'selected':''}>${chzEsc(b)}</option>`).join('')}
           </select>
         </div>
+        <div class="form-field">
+          <label>🔖 SKU</label>
+          <input type="text" id="ep-sku" value="${chzEsc(p.sku || '')}" placeholder="IP15PM">
+        </div>
+      </div>
+      <div class="form-row two">
         <div class="form-field">
           <label>🚚 المورد</label>
           <select id="ep-supplier">
             <option value="">-- بدون مورد --</option>
-            ${supplierList.map(s =>
-              `<option value="${chzEsc(s.id)}" ${p.supplier===s.id?'selected':''}>${chzEsc(s.name)}</option>`
-            ).join('')}
+            ${supplierList.map(s => `<option value="${chzEsc(s.id)}" ${p.supplier===s.id?'selected':''}>${chzEsc(s.name)}</option>`).join('')}
           </select>
+        </div>
+        <div class="form-field">
+          <label>🗂️ القسم الفرعي</label>
+          <select id="ep-subcat">${subOpts}</select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>➕ إضافة قسم فرعي جديد</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="ep-newsub" placeholder="مثال: إكسسوارات الهواتف" style="flex:1; min-width:0;">
+          <button type="button" onclick="chzEditAddSubcat()" style="padding:8px 12px; background:#eff6ff; color:#2563eb; border:1px dashed #bfdbfe; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">إضافة</button>
         </div>
       </div>
       <div class="form-field">
         <label>📄 الوصف</label>
         <textarea id="ep-desc">${chzEsc(p.desc || '')}</textarea>
       </div>
+      <div class="form-field">
+        <label>✨ المميزات (كل سطر = ميزة)</label>
+        <textarea id="ep-features" rows="4" placeholder="بطارية تدوم 48 ساعة&#10;مقاوم للماء">${chzEsc(featText)}</textarea>
+      </div>
+      <div class="form-field">
+        <label>📋 المواصفات (جدول)</label>
+        <div class="spec-table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr><th>المواصفة</th><th>القيمة</th><th class="spec-del-col"></th></tr>
+            </thead>
+            <tbody id="ep-specs-list"></tbody>
+          </table>
+        </div>
+        <button type="button" onclick="chzEditSpecRow('','')" style="padding:8px 12px; background:#eff6ff; color:#2563eb; border:1px dashed #bfdbfe; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; width:100%;">➕ إضافة مواصفة</button>
+      </div>
     </div>
+
     <div class="form-section">
-      <div class="form-section-title"><span class="num">2</span> التسعير</div>
+      <div class="form-section-title"><span class="num">3</span> التسعير</div>
       <div class="form-row two">
+        <div class="form-field">
+          <label>💱 العملة <span class="req">*</span></label>
+          <select id="ep-currency">
+            <option value="YER" ${currency==='YER'?'selected':''}>ريال يمني</option>
+            <option value="SAR" ${currency==='SAR'?'selected':''}>ريال سعودي</option>
+            <option value="USD" ${currency==='USD'?'selected':''}>دولار</option>
+          </select>
+        </div>
         <div class="form-field">
           <label>💰 السعر <span class="req">*</span></label>
           <input type="number" id="ep-price" value="${chzEsc(p.price)}" min="0" step="0.01">
         </div>
+      </div>
+      <div class="form-row three">
         <div class="form-field">
           <label>🏷️ قبل الخصم</label>
           <input type="number" id="ep-oldprice" value="${chzEsc(p.oldPrice || '')}" min="0" step="0.01">
         </div>
+        <div class="form-field">
+          <label>📊 الجملة</label>
+          <input type="number" id="ep-wholesale" value="${chzEsc(p.wholesale || '')}" min="0" step="0.01">
+        </div>
+        <div class="form-field">
+          <label>💵 التكلفة</label>
+          <input type="number" id="ep-cost" value="${chzEsc(p.cost || '')}" min="0" step="0.01">
+        </div>
+      </div>
+      <div class="profit-display" id="ep-profit-box">
+        <span class="profit-label">📈 هامش الربح</span>
+        <span class="profit-value" id="ep-profit-display">—</span>
+      </div>
+      <div class="form-field" style="margin-top:12px">
+        <label>🌍 الأسعار المحولة</label>
+        <div class="rates-display">
+          <div class="rate-card"><div class="rate-label">ريال يمني</div><div class="rate-value" id="ep-rate-yer">0</div></div>
+          <div class="rate-card"><div class="rate-label">ريال سعودي</div><div class="rate-value" id="ep-rate-sar">0</div></div>
+          <div class="rate-card"><div class="rate-label">دولار</div><div class="rate-value" id="ep-rate-usd">0</div></div>
+        </div>
       </div>
     </div>
+
     <div class="form-section">
-      <div class="form-section-title"><span class="num">3</span> المخزون</div>
-      <div class="form-row two">
+      <div class="form-section-title"><span class="num">4</span> المخزون</div>
+      <div class="form-row three">
         <div class="form-field">
           <label>📦 المخزون <span class="req">*</span></label>
           <input type="number" id="ep-stock" value="${chzEsc(p.stock)}" min="0">
         </div>
         <div class="form-field">
-          <label>🔔 حد التنبيه</label>
+          <label>🛒 حد أدنى</label>
+          <input type="number" id="ep-minorder" value="${chzEsc(p.minOrder || 1)}" min="1">
+        </div>
+        <div class="form-field">
+          <label>🔔 حد تنبيه</label>
           <input type="number" id="ep-threshold" value="${chzEsc(p.threshold || 5)}" min="0">
         </div>
       </div>
+      <div class="form-field">
+        <label>⚖️ الوزن (كجم)</label>
+        <input type="number" id="ep-weight" value="${chzEsc(p.weight || '')}" min="0" step="0.01">
+      </div>
     </div>
+
     <div class="form-section">
-      <div class="form-section-title"><span class="num">3.5</span> الأسعار حسب الخيار (RAM / ROM / الوزن)</div>
+      <div class="form-section-title"><span class="num">5</span> المقاسات</div>
+      <div class="form-field">
+        <label>مقاسات الملابس (XS - XXL)</label>
+        <div class="sizes-grid">${chzEditSizeButtons(clothing, p.sizes || [], 'data-size')}</div>
+      </div>
+      <div class="form-field">
+        <label>👶 مقاسات الأطفال والرضّع</label>
+        <div class="sizes-grid">${chzEditSizeButtons(kids, p.kidSizes || [], 'data-kid-size')}</div>
+      </div>
+      <div class="form-field">
+        <label>👟 مقاسات الأحذية</label>
+        <div class="sizes-grid">${chzEditSizeButtons(shoes, p.shoeSizes || [], 'data-shoe-size')}</div>
+      </div>
+      <div class="form-row two">
+        <div class="form-field">
+          <label>📦 عدد البوكسات</label>
+          <input type="number" id="ep-boxes" value="${chzEsc(p.boxes || 1)}" min="1">
+        </div>
+        <div class="form-field">
+          <label>🛒 طريقة البيع</label>
+          <select id="ep-sale-type">
+            <option value="box_only" ${(p.saleType||'box_only')==='box_only'?'selected':''}>بوكس كامل فقط</option>
+            <option value="box_and_piece" ${p.saleType==='box_and_piece'?'selected':''}>بوكس كامل + قطعة فردية</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title"><span class="num">6</span> الأسعار حسب الخيار (RAM / ROM / الوزن)</div>
       <div class="form-field">
         <label>ذاكرة الوصول (RAM) — فرق السعر (ر.ي)</label>
         <div class="sizes-grid" id="ep-ramGrid"></div>
@@ -3151,41 +3585,51 @@ function editProduct(id){
         <div class="sizes-grid" id="ep-weightGrid"></div>
         <div class="variant-price-list" id="ep-weightPrices"></div>
       </div>
-      <small style="color:#64748b; font-size:11px;">RAM/ROM: السعر يُضاف إلى سعر المنتج الأساسي. الوزن: السعر الكامل للوزن المختار. اتركه فارغاً إن لم تحتج الخيار.</small>
+      <small style="color:#64748b; font-size:11px;">RAM/ROM: السعر يُضاف إلى سعر المنتج الأساسي. الوزن: السعر الكامل للوزن المختار.</small>
     </div>
+
     <div class="form-section">
-      <div class="form-section-title"><span class="num">4</span> خيارات</div>
+      <div class="form-section-title"><span class="num">7</span> الألوان (مرتبطة بالصور)</div>
+      <div class="form-field">
+        <div id="ep-colors-list" style="margin-bottom:8px;"></div>
+        <div class="form-field" style="margin-bottom:8px;">
+          <label>الصورة</label>
+          <select id="ep-color-image"></select>
+        </div>
+        <div class="form-row two">
+          <div class="form-field">
+            <label>اسم اللون</label>
+            <input type="text" id="ep-color-name" placeholder="مثال: أسود">
+          </div>
+          <div class="form-field">
+            <label>درجة اللون</label>
+            <input type="color" id="ep-color-hex" value="#111827" style="height:38px;padding:3px;">
+          </div>
+        </div>
+        <button type="button" onclick="chzEditAddColor()" style="padding:8px 12px; background:#fdf2f8; color:#be185d; border:1px dashed #fbcfe8; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; width:100%;">🎨 ربط اللون بالصورة</button>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-title"><span class="num">8</span> خيارات</div>
       <div class="checkbox-group">
         <div class="checkbox-item">
           <input type="checkbox" id="ep-featured" ${p.featured?'checked':''}>
           <label for="ep-featured"><span class="icon">⭐</span> مميز</label>
         </div>
         <div class="checkbox-item">
+          <input type="checkbox" id="ep-free-ship" ${p.freeShip?'checked':''}>
+          <label for="ep-free-ship"><span class="icon">🚚</span> شحن مجاني</label>
+        </div>
+        <div class="checkbox-item">
           <input type="checkbox" id="ep-active" ${p.active!==false?'checked':''}>
           <label for="ep-active"><span class="icon">✅</span> نشط</label>
         </div>
       </div>
-    </div>
-
-    <div class="form-section">
-      <div class="form-section-title"><span class="num">4.5</span> 🖼️ الصور الحالية</div>
-      <div id="ep-images-list" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-        ${editImagesHtml}
-        ${(!p.images || p.images.length === 0) ? '<div style="color:#94a3b8; font-size:12px;">لا توجد صور</div>' : ''}
-      </div>
-      <div class="form-field">
-        <label>➕ رفع صورة جديدة</label>
-        <input type="file" id="ep-new-image" accept="image/*" style="padding:8px; border:1px dashed #ccc; border-radius:8px; width:100%; box-sizing:border-box;">
-        <small style="color:#64748b;">سيتم إضافتها إلى الصور الحالية عند الحفظ (كصورة رئيسية جديدة).</small>
-      </div>
-    </div>
-
-    <div class="form-section">
-      <div class="form-section-title"><span class="num">5</span> ⚡ عرض خاطف</div>
-      <div class="checkbox-group">
+      <div class="checkbox-group" style="margin-top:10px;">
         <div class="checkbox-item">
           <input type="checkbox" id="ep-flash-enabled" ${p.flashEnabled ? 'checked' : ''}>
-          <label for="ep-flash-enabled"><span class="icon">⚡</span> تفعيل الفلاش</label>
+          <label for="ep-flash-enabled"><span class="icon">⚡</span> عرض خاطف</label>
         </div>
       </div>
       <div id="ep-flash-fields" style="display:${p.flashEnabled ? 'block' : 'none'}; margin-top:10px;">
@@ -3205,11 +3649,23 @@ function editProduct(id){
         </div>
       </div>
     </div>
-    <div class="form-actions">
-      <button class="btn btn-success" onclick="saveProductEdit()">✅ حفظ</button>
+
+    <div class="form-section">
+      <div class="form-section-title"><span class="num">9</span> الإضافات / الملحقات</div>
+      <div id="ep-addons-list" style="margin-bottom:8px;"></div>
+      <button type="button" onclick="chzEditAddonRow('','','')" style="padding:8px 12px; background:#eff6ff; color:#2563eb; border:1px dashed #bfdbfe; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; width:100%;">➕ إضافة ملحق</button>
+      <small style="color:#64748b; font-size:11px;">مثال: بطارية احتياطية، حافظة، شاحن.</small>
     </div>
-  </div>
   `;
+
+  // جدول المواصفات والملحقات
+  chzSpecPairs(p.specs).forEach(function(s){ chzEditSpecRow(s.key, s.value); });
+  chzAddonPairs(p.addons).forEach(function(a){ chzEditAddonRow(a.name, a.price, a.stock); });
+
+  // مقاسات: تفعيل/إلغاء بالنقر
+  body.querySelectorAll('.ep-size-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){ btn.classList.toggle('selected'); });
+  });
 
   // ═══ محررات الخيارات داخل نافذة التعديل ═══
   (function initEditVariants(){
@@ -3231,11 +3687,7 @@ function editProduct(id){
         wImg[key] = o.image || '';
       }
     });
-    var imgFn = function(){
-      var arr = (p.images || []).slice();
-      if (p.img && arr.indexOf(p.img) === -1) arr.unshift(p.img);
-      return arr.filter(Boolean);
-    };
+    var imgFn = function(){ return (window.__epImages || []).slice(); };
     var ramEditor = createVariantEditor({ gridId:'ep-ramGrid', listId:'ep-ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:ramSel, prices:ramPr, imageUrls:imgFn });
     var stEditor = createVariantEditor({ gridId:'ep-storageGrid', listId:'ep-storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:stSel, prices:stPr, imageUrls:imgFn });
     var wEditor = createVariantEditor({ gridId:'ep-weightGrid', listId:'ep-weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:wSel, prices:wPr, images:wImg, imageUrls:imgFn });
@@ -3246,83 +3698,133 @@ function editProduct(id){
     };
   })();
 
-  setTimeout(function(){
-    var chk = document.getElementById('ep-flash-enabled');
-    var box = document.getElementById('ep-flash-fields');
-    if (chk && box) {
-      chk.addEventListener('change', function(){
-        box.style.display = this.checked ? 'block' : 'none';
-      });
-    }
-  }, 100);
+  // الصور والألوان
+  renderEditImages();
+  chzAiStatus('اضغط «توليد الآن» لكتابة البيانات من صور المنتج.', '', 'ep-ai-status');
+  chzAiSetButton(false, 'ep-ai-btn');
+
+  // الأسعار
+  ['ep-price','ep-cost','ep-currency'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('input', function(){ chzEditCalcProfit(); chzEditCalcRates(); });
+  });
+  chzEditCalcProfit();
+  chzEditCalcRates();
+
+  // الفلاش
+  var chk = document.getElementById('ep-flash-enabled');
+  var box = document.getElementById('ep-flash-fields');
+  if (chk && box) {
+    chk.addEventListener('change', function(){ box.style.display = this.checked ? 'block' : 'none'; });
+  }
+
+  // رفع الصور (محلي حتى الحفظ)
+  var fileInput = document.getElementById('ep-new-image');
+  if (fileInput) {
+    fileInput.addEventListener('change', async function(e) {
+      var files = Array.from(e.target.files || []).filter(function(f){ return f && f.type && f.type.startsWith('image/'); });
+      if (!files.length) { e.target.value = ''; return; }
+      var current = window.__epImages || [];
+      var room = 5 - current.length;
+      if (room <= 0) { showToast('⚠️ الحد الأقصى 5 صور', 'error'); e.target.value = ''; return; }
+      files = files.slice(0, room);
+      var statusEl = document.getElementById('ep-upload-status');
+      var ok = 0, fail = 0;
+      for (var i = 0; i < files.length; i++) {
+        if (statusEl) statusEl.textContent = '⏳ جاري رفع ' + (i + 1) + ' من ' + files.length + '...';
+        try {
+          var url = await uploadToWorker(files[i]);
+          window.__epImages.push(url);
+          window.__epFiles[url] = files[i];
+          ok++;
+          renderEditImages();
+        } catch (err) {
+          console.error('[edit upload]', err);
+          fail++;
+        }
+      }
+      if (statusEl) statusEl.textContent = ok ? ('✅ تم رفع ' + ok + ' صورة — ستُحفظ عند الضغط على «حفظ».') : '';
+      if (ok) showToast('✅ تم رفع ' + ok + ' صورة', 'success');
+      if (fail) showToast('⚠️ فشل رفع ' + fail + ' صورة', 'error');
+      e.target.value = '';
+    });
+  }
 
   document.getElementById('editModal').classList.add('show');
-  setTimeout(function(){
-    var fileInput = document.getElementById('ep-new-image');
-    if (fileInput) {
-      fileInput.addEventListener('change', async function(e) {
-        if (e.target.files && e.target.files[0]) {
-          var file = e.target.files[0];
-          if (!file.type.startsWith('image/')) return;
-          showToast('⏳ جاري رفع الصورة...', 'info');
-          try {
-            var url = await uploadToWorker(file);
-            var p = products.find(x => x.id === state.editingProductId);
-            if (p) {
-              if (!p.images) p.images = [];
-              p.images.push(url);
-              // تحديث قاعدة البيانات فوراً
-              await db.collection('products').doc(p.id).update({ images: p.images });
-              // إعادة فتح النموذج لتحديث العرض
-              editProduct(p.id);
-              showToast('✅ تمت إضافة الصورة', 'success');
-            }
-          } catch(err) {
-            console.error('upload error:', err);
-            showToast('❌ فشل رفع الصورة: ' + err.message, 'error');
-          }
-          e.target.value = '';
-        }
-      });
-    }
-  }, 100);
-  
 }
 
 function closeEditModal(){
+  _chzAiRunId++;
   document.getElementById('editModal').classList.remove('show');
   state.editingProductId = null;
+  window.__epImages = null;
+  window.__epImageColors = null;
+  window.__epFiles = null;
+  window.__epVariants = null;
 }
 
 function saveProductEdit(){
   const id = state.editingProductId;
   const p = products.find(x => x.id === id);
-  if(!p) return;
+  if (!p) return;
 
   const name = document.getElementById('ep-name').value.trim();
   const price = parseFloat(document.getElementById('ep-price').value);
   const stock = parseInt(document.getElementById('ep-stock').value);
 
-  if(!name){ showToast('⚠️ الاسم مطلوب', 'error'); return; }
-  if(isNaN(price) || price < 0){ showToast('⚠️ السعر خاطئ', 'error'); return; }
-  if(isNaN(stock) || stock < 0){ showToast('⚠️ المخزون خاطئ', 'error'); return; }
+  if (!name) { showToast('⚠️ الاسم مطلوب', 'error'); return; }
+  if (isNaN(price) || price < 0) { showToast('⚠️ السعر خاطئ', 'error'); return; }
+  if (isNaN(stock) || stock < 0) { showToast('⚠️ المخزون خاطئ', 'error'); return; }
+
+  var imgArr = (window.__epImages || []).slice().filter(Boolean);
+  if (!imgArr.length) { showToast('⚠️ أضف صورة واحدة على الأقل', 'error'); return; }
+
+  var currency = (document.getElementById('ep-currency') || {}).value || 'YER';
+  var rates = state.exchangeRates || { YER: 1, SAR: 135, USD: 505 };
+  var priceYER = currency === 'SAR' ? price * (rates.SAR || 135) : (currency === 'USD' ? price * (rates.USD || 505) : price);
+  var oldPrice = parseFloat(document.getElementById('ep-oldprice').value) || 0;
+  var oldPriceYER = oldPrice > 0 ? (currency === 'SAR' ? oldPrice * (rates.SAR || 135) : (currency === 'USD' ? oldPrice * (rates.USD || 505) : oldPrice)) : 0;
 
   p.name = name;
   p.brand = document.getElementById('ep-brand').value;
+  p.sku = (document.getElementById('ep-sku').value || '').trim();
   p.supplier = document.getElementById('ep-supplier').value;
+  p.subcat = (document.getElementById('ep-subcat') || {}).value || null;
+  p.subcats = p.subcat ? [p.subcat] : [];
   p.desc = document.getElementById('ep-desc').value.trim();
+  p.features = (document.getElementById('ep-features').value || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
+  p.specs = chzEditGetSpecs();
+
+  p.currency = currency;
   p.price = price;
-  p.oldPrice = parseFloat(document.getElementById('ep-oldprice').value) || null;
+  p.priceYER = Math.round(priceYER);
+  p.priceSAR = parseFloat((priceYER / (rates.SAR || 135)).toFixed(2));
+  p.priceUSD = parseFloat((priceYER / (rates.USD || 505)).toFixed(2));
+  p.oldPrice = oldPrice > 0 ? oldPrice : null;
+  p.oldPriceYER = oldPriceYER > 0 ? Math.round(oldPriceYER) : null;
+  p.wholesale = parseFloat(document.getElementById('ep-wholesale').value) || null;
+  p.cost = parseFloat(document.getElementById('ep-cost').value) || null;
+
   p.stock = stock;
+  p.minOrder = parseInt(document.getElementById('ep-minorder').value) || 1;
   p.threshold = parseInt(document.getElementById('ep-threshold').value) || 5;
+  p.weight = parseFloat(document.getElementById('ep-weight').value) || null;
+
+  p.sizes = chzEditSelected('data-size');
+  p.kidSizes = chzEditSelected('data-kid-size');
+  p.shoeSizes = chzEditSelected('data-shoe-size');
+  p.boxes = parseInt((document.getElementById('ep-boxes') || {}).value) || 1;
+  p.saleType = (document.getElementById('ep-sale-type') || {}).value || 'box_only';
+
   p.featured = document.getElementById('ep-featured').checked;
+  p.freeShip = document.getElementById('ep-free-ship').checked;
   p.active = document.getElementById('ep-active').checked;
   p.flashEnabled = document.getElementById('ep-flash-enabled')?.checked || false;
   p.flashPrice = parseFloat(document.getElementById('ep-flash-price')?.value) || null;
   p.flashStock = parseInt(document.getElementById('ep-flash-stock')?.value) || null;
   p.flashEndsAt = document.getElementById('ep-flash-ends')?.value || null;
 
-  // حفظ أسعار الخيارات (RAM / ROM / الوزن)
+  // أسعار الخيارات (RAM / ROM / الوزن)
   var ev = window.__epVariants;
   if (ev) {
     ['ram','storage','weight'].forEach(function(k){ if (ev[k] && ev[k].editor) ev[k].editor.sync(); });
@@ -3333,6 +3835,21 @@ function saveProductEdit(){
     });
   }
 
+  // الصور والألوان
+  p.images = imgArr;
+  p.img = imgArr[0] || null;
+  p.imageColors = (window.__epImageColors || []).filter(function(e){ return e && e.url && e.color && e.color.hex; });
+  var seenColors = {};
+  p.colors = [];
+  p.imageColors.forEach(function(e){
+    var key = (e.color.name || '') + '|' + (e.color.hex || '');
+    if (seenColors[key]) return;
+    seenColors[key] = 1;
+    p.colors.push({ name: e.color.name || e.color.hex, hex: e.color.hex });
+  });
+
+  p.addons = chzEditGetAddons();
+
   addNotif('info', 'تعديل منتج', 'تم تعديل "' + p.name + '"');
   db.collection('products').doc(id).update(p).then(function() {
     renderProducts(); closeEditModal();
@@ -3341,6 +3858,7 @@ function saveProductEdit(){
     showToast('❌ فشل: ' + e.message, 'error');
   });
 }
+
 
 // ============================================
 // ===== نموذج الإضافة =====
@@ -3456,6 +3974,20 @@ document.querySelectorAll('[data-kid-size]').forEach(btn => {
       state.selectedKidSizes = state.selectedKidSizes.filter(x => x !== ks);
     } else {
       state.selectedKidSizes.push(ks);
+    }
+  });
+});
+
+// مقاسات الأحذية — منفصلة عن مقاسات الملابس
+document.querySelectorAll('[data-shoe-size]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const ss = btn.dataset.shoeSize;
+    btn.classList.toggle('selected');
+    if (!state.selectedShoeSizes) state.selectedShoeSizes = [];
+    if (state.selectedShoeSizes.includes(ss)) {
+      state.selectedShoeSizes = state.selectedShoeSizes.filter(x => x !== ss);
+    } else {
+      state.selectedShoeSizes.push(ss);
     }
   });
 });
@@ -3743,8 +4275,8 @@ var _chzAiBusy = false;
 var _chzAiCfgCache = null;
 var _chzAiRunId = 0;
 
-function chzAiStatus(text, kind) {
-  var el = document.getElementById('pf-ai-status');
+function chzAiStatus(text, kind, statusId) {
+  var el = document.getElementById(statusId || 'pf-ai-status');
   if (!el) return;
   el.className = 'chz-ai-status' + (kind ? ' ' + kind : '');
   if (kind === 'busy') {
@@ -3754,8 +4286,8 @@ function chzAiStatus(text, kind) {
   }
 }
 
-function chzAiSetButton(busy) {
-  var b = document.getElementById('pf-ai-btn');
+function chzAiSetButton(busy, btnId) {
+  var b = document.getElementById(btnId || 'pf-ai-btn');
   if (!b) return;
   b.disabled = !!busy;
   b.textContent = busy ? 'جارٍ التوليد...' : 'توليد الآن';
@@ -4047,6 +4579,129 @@ async function chzAiFillProduct(force) {
 
 function chzAiRefill() {
   chzAiFillProduct(true);
+}
+
+// ✨ التوليد داخل نافذة تعديل المنتج (من الصور الحالية + الجديدة)
+async function chzAiFillEdit(force) {
+  if (_chzAiBusy) return;
+  var urls = (window.__epImages || []).filter(Boolean).slice(0, 4);
+  if (!urls.length) {
+    chzAiStatus('أضف صورة أولاً ليبدأ التوليد.', '', 'ep-ai-status');
+    return;
+  }
+  var nameEl = document.getElementById('ep-name');
+  var descEl = document.getElementById('ep-desc');
+  var featEl = document.getElementById('ep-features');
+  if (!nameEl || !descEl || !featEl) return;
+
+  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim();
+  if (!need) {
+    chzAiStatus('الحقول مكتملة — اضغط «توليد الآن» لإعادة الكتابة من الصور.', '', 'ep-ai-status');
+    return;
+  }
+
+  var runId = ++_chzAiRunId;
+  _chzAiBusy = true;
+  chzAiSetButton(true, 'ep-ai-btn');
+  chzAiStatus('الذكاء الاصطناعي يقرأ الصور ويكتب البيانات...', 'busy', 'ep-ai-status');
+
+  try {
+    var cfg = await chzAiConfig();
+    if (runId !== _chzAiRunId) return;
+    if (!cfg || !cfg.key) {
+      chzAiStatus('الذكاء الاصطناعي غير مهيأ حالياً — عدّل البيانات يدوياً.', 'warn', 'ep-ai-status');
+      return;
+    }
+
+    var parts = [];
+    for (var i = 0; i < urls.length; i++) {
+      var f = (window.__epFiles || {})[urls[i]];
+      if (!f) {
+        try {
+          var res = await fetch(urls[i]);
+          if (res.ok) {
+            var blob = await res.blob();
+            f = new File([blob], 'product-image-' + (i + 1) + '.jpg', { type: blob.type || 'image/jpeg' });
+          }
+        } catch (e) { console.warn('[AI edit] image fetch', e); }
+      }
+      if (f) {
+        try {
+          var inline = await chzAiFileInline(f);
+          if (inline.data) parts.push({ inline_data: inline });
+        } catch (e) { console.warn('[AI edit] image prep', e); }
+      }
+      if (runId !== _chzAiRunId) return;
+    }
+    if (!parts.length) throw new Error('no images');
+
+    var cat = chzAiCategoryLabel();
+    var brand = document.getElementById('ep-brand');
+    var brandName = brand && brand.value ? brand.value : '';
+    var prompt =
+      'أنت كاتب محتوى تسويقي عربي لمتجر CHIZEN في اليمن. حلّل ' +
+      (parts.length > 1 ? 'صور المنتج (زوايا متعددة لنفس المنتج)' : 'صورة المنتج') +
+      ' وأعد كتابة بطاقة منتج عربية دقيقة وجاذبة.\n' +
+      (cat ? 'القسم: ' + cat + '\n' : '') +
+      (brandName ? 'الماركة: ' + brandName + '\n' : '') +
+      'الشروط:\n' +
+      '1) الاسم: اسم تجاري قصير (3 إلى 10 كلمات)، يذكر الماركة أو النوع أو الموديل إن كان واضحاً. بدون سعر.\n' +
+      '2) الوصف: من جملتين إلى أربع جمل عربية بسيطة وجذابة، تصف المنتج مما يظهر فعلاً في الصور.\n' +
+      '3) المميزات: من 4 إلى 6 نقاط قصيرة، كل نقطة في عنصر مستقل داخل مصفوفة.\n' +
+      '4) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً.\n' +
+      'أعد JSON فقط بالحقول: name, description, features.';
+
+    parts.unshift({ text: prompt });
+    var raw = await chzAiGenerate(cfg, parts);
+    if (runId !== _chzAiRunId) return;
+    var obj = chzAiParseJson(raw);
+    if (!obj || !obj.name) throw new Error('bad json');
+
+    var feats = obj.features;
+    if (Array.isArray(feats)) {
+      feats = feats.map(function(x){ return String(x || '').trim(); }).filter(Boolean).join('\n');
+    } else if (typeof feats === 'string') {
+      feats = feats.split(/\n|•|;/).map(function(x){ return x.trim(); }).filter(Boolean).join('\n');
+    } else {
+      feats = '';
+    }
+
+    var filled = [];
+    if ((force || !nameEl.value.trim()) && obj.name) {
+      nameEl.value = String(obj.name).trim();
+      chzAiFlash(nameEl);
+      filled.push('الاسم');
+    }
+    if ((force || !descEl.value.trim()) && obj.description) {
+      descEl.value = String(obj.description).trim();
+      chzAiFlash(descEl);
+      filled.push('الوصف');
+    }
+    if ((force || !featEl.value.trim()) && feats) {
+      featEl.value = feats;
+      chzAiFlash(featEl);
+      filled.push('المميزات');
+    }
+
+    if (filled.length) {
+      chzAiStatus('✅ تمت تعبئة ' + filled.join(' + ') + ' — عدّل ما تريد ثم احفظ.', 'ok', 'ep-ai-status');
+      if (typeof showToast === 'function') showToast('✨ تم التوليد — يمكنك التعديل', 'success');
+    } else {
+      chzAiStatus('لم يتم تغيير الحقول المملوءة. استخدم «توليد الآن» لإعادة الكتابة.', '', 'ep-ai-status');
+    }
+  } catch (e) {
+    console.warn('[AI edit] failed:', e);
+    if (runId === _chzAiRunId) {
+      chzAiStatus('تعذّر التوليد الآن — يمكنك التعديل يدوياً أو المحاولة مجدداً.', 'warn', 'ep-ai-status');
+    }
+  } finally {
+    _chzAiBusy = false;
+    if (runId === _chzAiRunId) chzAiSetButton(false, 'ep-ai-btn');
+  }
+}
+
+function chzAiEditRefill() {
+  chzAiFillEdit(true);
 }
 
 var PREDEFINED_COLORS = [
@@ -4468,11 +5123,10 @@ async function addSubcatInline() {
 function addSpecRow(key, value) {
   var list = document.getElementById('pf-specs-list');
   if (!list) return;
-  var row = document.createElement('div');
-  row.style.cssText = 'display:flex; gap:6px; margin-bottom:6px; align-items:center;';
-  row.innerHTML = '<input type="text" class="spec-key" placeholder="اسم الخاصية (مثل: البطارية)" value="' + chzEsc(key || '') + '" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:12px;">' +
-                  '<input type="text" class="spec-val" placeholder="القيمة (مثل: 4000mAh)" value="' + chzEsc(value || '') + '" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:12px;">' +
-                  '<button type="button" onclick="this.parentNode.remove()" style="padding:8px 10px; background:#ef4444; color:#fff; border:none; border-radius:6px; font-size:12px; cursor:pointer;">×</button>';
+  var row = document.createElement('tr');
+  row.innerHTML = '<td><input type="text" class="spec-key" placeholder="مثل: البطارية" value="' + chzEsc(key || '') + '"></td>' +
+                  '<td><input type="text" class="spec-val" placeholder="مثل: 4000mAh" value="' + chzEsc(value || '') + '"></td>' +
+                  '<td class="spec-del-col"><button type="button" class="spec-del" onclick="this.closest(\'tr\').remove()" title="حذف">×</button></td>';
   list.appendChild(row);
 }
 
@@ -4480,8 +5134,7 @@ function getSpecs() {
   var list = document.getElementById('pf-specs-list');
   if (!list) return {};
   var specs = {};
-  var rows = list.querySelectorAll('div');
-  rows.forEach(function(row) {
+  list.querySelectorAll('tr').forEach(function(row) {
     var k = row.querySelector('.spec-key');
     var v = row.querySelector('.spec-val');
     if (k && v && k.value.trim() && v.value.trim()) {
