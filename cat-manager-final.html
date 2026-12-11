@@ -332,6 +332,11 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
   font-size:11.5px;font-family:'Cairo',sans-serif;background:#fff}
 .vp-input:focus{outline:none;border-color:var(--primary)}
 .vp-unit{font-size:10.5px;font-weight:700;color:#64748b;white-space:nowrap}
+.vp-row.vp-storage{flex-wrap:wrap}
+.vp-ram-line{display:flex;align-items:center;gap:6px;flex:1 1 100%;margin-top:4px;
+  padding-top:5px;border-top:1px dashed #e2e8f0}
+.vp-ram-line .vp-unit{color:#7c3aed}
+.vp-ram-select{max-width:150px}
 #weightGrid,#ep-weightGrid{max-height:148px;overflow-y:auto;padding:6px;border:1px solid var(--border);border-radius:9px;background:#fbfdff}
 .color-input-row{display:grid;grid-template-columns:1fr 50px auto;gap:6px;
   align-items:end;margin-bottom:8px}
@@ -722,7 +727,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       <span class="icon">🧹</span> مسح البيانات المحلية
     </button>
   </nav>
-  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.4</div>
+  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.5</div>
 </aside>
 
 <main class="main">
@@ -1058,7 +1063,14 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
 
         <div class="form-section">
           <div class="form-section-title"><span class="num">5b</span> ذاكرة وسعة التخزين (للهواتف)</div>
-          <div class="form-field">
+          <div class="form-field" style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:9px;padding:8px 10px;">
+            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:800;color:#6b21a8;">
+              <input type="checkbox" id="pf-iphone-mode" onchange="chzSetIphoneMode(this.checked)" style="width:auto;margin:0;">
+              <span>📱 المنتج آيفون — تخزين فقط (بدون رام)</span>
+            </label>
+            <small style="color:#7c3aed; font-size:11px; display:block; margin-top:4px;">لأجهزة الأندرويد: اربط كل سعة تخزين بالرام المدمج معها. للآيفون: اختر سعات التخزين فقط وستُخفى خيارات الرام.</small>
+          </div>
+          <div class="form-field" id="pf-ram-field">
             <label>ذاكرة الوصول (RAM)</label>
             <div class="sizes-grid" id="ramGrid">
               <button type="button" class="size-btn" data-ram="2GB">2GB</button>
@@ -1083,7 +1095,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
               <button type="button" class="size-btn" data-storage="1TB">1TB</button>
             </div>
             <div class="variant-price-list" id="storagePrices"></div>
-            <small style="color:#64748b; font-size:11px;">اختر سعة التخزين (ROM) المتوفرة. حدّد لكل سعة <b>فرق السعر</b> بالريال اليمني (0 = نفس السعر الأساسي).</small>
+            <small style="color:#64748b; font-size:11px;">حدّد لكل سعة <b>فرق السعر</b>، ثم اختر <b>الرام المدمج</b> مع كل سعة (مثل: 8GB + 256GB). للآيفون تظهر السعات فقط.</small>
           </div>
         </div>
 
@@ -1322,6 +1334,8 @@ const state = {
   selectedKidSizes: [],
   selectedRams: [],
   selectedStorages: [],
+  storageRam: {},
+  ramDisabled: false,
   ramPrices: {},
   storagePrices: {},
   selectedWeights: [],
@@ -3570,13 +3584,20 @@ function editProduct(id) {
 
     <div class="form-section">
       <div class="form-section-title"><span class="num">6</span> الأسعار حسب الخيار (RAM / ROM / الوزن)</div>
-      <div class="form-field">
+      <div class="form-field" style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:9px;padding:8px 10px;">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:800;color:#6b21a8;">
+          <input type="checkbox" id="ep-iphone-mode" onchange="chzEditSetIphoneMode(this.checked)" style="width:auto;margin:0;">
+          <span>📱 المنتج آيفون — تخزين فقط (بدون رام)</span>
+        </label>
+        <small style="color:#7c3aed; font-size:11px; display:block; margin-top:4px;">لأندرويد: لكل سعة تخزين رام مدمج. للآيفون: السعات فقط.</small>
+      </div>
+      <div class="form-field" id="ep-ram-field">
         <label>ذاكرة الوصول (RAM) — فرق السعر (ر.ي)</label>
         <div class="sizes-grid" id="ep-ramGrid"></div>
         <div class="variant-price-list" id="ep-ramPrices"></div>
       </div>
       <div class="form-field">
-        <label>سعة التخزين (ROM) — فرق السعر (ر.ي)</label>
+        <label>سعة التخزين (ROM) — فرق السعر (ر.ي) + الرام المدمج</label>
         <div class="sizes-grid" id="ep-storageGrid"></div>
         <div class="variant-price-list" id="ep-storagePrices"></div>
       </div>
@@ -3585,7 +3606,7 @@ function editProduct(id) {
         <div class="sizes-grid" id="ep-weightGrid"></div>
         <div class="variant-price-list" id="ep-weightPrices"></div>
       </div>
-      <small style="color:#64748b; font-size:11px;">RAM/ROM: السعر يُضاف إلى سعر المنتج الأساسي. الوزن: السعر الكامل للوزن المختار.</small>
+      <small style="color:#64748b; font-size:11px;">RAM/ROM: السعر يُضاف إلى سعر المنتج الأساسي، ويُربط كل تخزين بالرام المدمج (مثل 8GB + 256GB). الوزن: السعر الكامل للوزن المختار.</small>
     </div>
 
     <div class="form-section">
@@ -3675,6 +3696,12 @@ function editProduct(id) {
     var ramPr = {}; ramsNorm.forEach(function(o){ ramPr[o.value] = o.price; });
     var stSel = storNorm.map(function(o){ return o.value; });
     var stPr = {}; storNorm.forEach(function(o){ stPr[o.value] = o.price; });
+    var stRam = {}; storNorm.forEach(function(o){ stRam[o.value] = o.ram || ''; });
+    // آيفون: لا رام — إما العلامة Apple/الاسم آيفون، أو منتج قديم بسعات فقط بدون أي رام
+    var iphoneMode = chzIsIphoneProduct(p.brand, p.name);
+    if (!iphoneMode && p.ramDisabled) iphoneMode = true;
+    if (!iphoneMode && storNorm.length && !ramsNorm.length && !storNorm.some(function(o){ return o.ram; })) iphoneMode = true;
+    var ramChoicesFn = function(){ return (ramSel && ramSel.length) ? ramSel.slice() : VARIANT_VALUES.ram.slice(); };
     var wSel = [], wPr = {}, wImg = {};
     (p.weightOptions || []).forEach(function(o){
       if (!o) return;
@@ -3688,14 +3715,25 @@ function editProduct(id) {
       }
     });
     var imgFn = function(){ return (window.__epImages || []).slice(); };
-    var ramEditor = createVariantEditor({ gridId:'ep-ramGrid', listId:'ep-ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:ramSel, prices:ramPr, imageUrls:imgFn });
-    var stEditor = createVariantEditor({ gridId:'ep-storageGrid', listId:'ep-storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:stSel, prices:stPr, imageUrls:imgFn });
+    var ramEditor = createVariantEditor({
+      gridId:'ep-ramGrid', listId:'ep-ramPrices', kind:'ram', values:VARIANT_VALUES.ram,
+      selected:ramSel, prices:ramPr, imageUrls:imgFn,
+      onChange: function(){ if (window.__epVariants && window.__epVariants.storage) { window.__epVariants.storage.editor.sync(); window.__epVariants.storage.editor.renderList(); } }
+    });
+    var stEditor = createVariantEditor({
+      gridId:'ep-storageGrid', listId:'ep-storagePrices', kind:'storage', values:VARIANT_VALUES.storage,
+      selected:stSel, prices:stPr, rams:stRam, ramValues:VARIANT_VALUES.ram,
+      ramChoicesFn:ramChoicesFn, ramDisabled:iphoneMode, imageUrls:imgFn
+    });
     var wEditor = createVariantEditor({ gridId:'ep-weightGrid', listId:'ep-weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:wSel, prices:wPr, images:wImg, imageUrls:imgFn });
     window.__epVariants = {
       ram: { selected: ramSel, prices: ramPr, editor: ramEditor },
-      storage: { selected: stSel, prices: stPr, editor: stEditor },
+      storage: { selected: stSel, prices: stPr, rams: stRam, editor: stEditor },
       weight: { selected: wSel, prices: wPr, images: wImg, editor: wEditor }
     };
+    var iphoneCb = document.getElementById('ep-iphone-mode');
+    if (iphoneCb) iphoneCb.checked = !!iphoneMode;
+    chzEditSetIphoneMode(!!iphoneMode);
   })();
 
   // الصور والألوان
@@ -3710,6 +3748,11 @@ function editProduct(id) {
   });
   chzEditCalcProfit();
   chzEditCalcRates();
+
+  var epBrandEl = document.getElementById('ep-brand');
+  if (epBrandEl) epBrandEl.addEventListener('change', chzDetectIphoneEdit);
+  var epNameEl = document.getElementById('ep-name');
+  if (epNameEl) epNameEl.addEventListener('blur', chzDetectIphoneEdit);
 
   // الفلاش
   var chk = document.getElementById('ep-flash-enabled');
@@ -3826,14 +3869,33 @@ function saveProductEdit(){
 
   // أسعار الخيارات (RAM / ROM / الوزن)
   var ev = window.__epVariants;
+  var iphoneMode = !!(document.getElementById('ep-iphone-mode') || {}).checked;
   if (ev) {
     ['ram','storage','weight'].forEach(function(k){ if (ev[k] && ev[k].editor) ev[k].editor.sync(); });
-    p.ramOptions = (ev.ram.selected || []).map(function(v){ return { value: v, price: Number(ev.ram.prices[v]) || 0 }; });
-    p.storageOptions = (ev.storage.selected || []).map(function(v){ return { value: v, price: Number(ev.storage.prices[v]) || 0 }; });
+    var storageSel = ev.storage.selected || [];
+    if (!iphoneMode) {
+      var missingRam = storageSel.filter(function(v){ return !(ev.storage.rams && ev.storage.rams[v]); });
+      if (missingRam.length) {
+        showToast('⚠️ اختر الرام المدمج لكل سعة تخزين: ' + missingRam.join('، '), 'error');
+        return;
+      }
+    }
+    var ramList = iphoneMode ? [] : (ev.ram.selected || []).slice();
+    if (!iphoneMode) {
+      storageSel.forEach(function(v){
+        var r = ev.storage.rams && ev.storage.rams[v];
+        if (r && ramList.indexOf(r) === -1) ramList.push(r);
+      });
+    }
+    p.ramOptions = ramList.map(function(v){ return { value: v, price: Number(ev.ram.prices[v]) || 0 }; });
+    p.storageOptions = storageSel.map(function(v){
+      return { value: v, price: Number(ev.storage.prices[v]) || 0, ram: iphoneMode ? '' : ((ev.storage.rams && ev.storage.rams[v]) || '') };
+    });
     p.weightOptions = (ev.weight.selected || []).slice().sort(function(a,b){ return Number(a) - Number(b); }).map(function(kg){
       return { kg: Number(kg), label: kg + ' كجم', price: Number(ev.weight.prices[kg]) || 0, image: (ev.weight.images && ev.weight.images[kg]) || '' };
     });
   }
+  p.ramDisabled = iphoneMode;
 
   // الصور والألوان
   p.images = imgArr;
@@ -4000,12 +4062,16 @@ var VARIANT_VALUES = {
 };
 
 function normalizeOptionList(arr) {
-  // يقبل ['8GB'] أو [{value:'8GB', price:1000}]
+  // يقبل ['8GB'] أو [{value:'8GB', price:1000, ram:'...'}]
   return (arr || []).map(function(o){
     if (o && typeof o === 'object') {
-      return { value: String(o.value || o.label || o.kg || ''), price: Number(o.price || o.priceYER || 0) || 0 };
+      return {
+        value: String(o.value || o.label || o.kg || ''),
+        price: Number(o.price || o.priceYER || 0) || 0,
+        ram: String(o.ram || o.ramValue || '')
+      };
     }
-    return { value: String(o), price: 0 };
+    return { value: String(o), price: 0, ram: '' };
   }).filter(function(o){ return o.value; });
 }
 
@@ -4015,15 +4081,27 @@ function createVariantEditor(cfg) {
   if (!grid || !list) return null;
   if (!cfg.selected) cfg.selected = [];
   if (!cfg.prices) cfg.prices = {};
+  if (cfg.kind === 'storage' && !cfg.rams) cfg.rams = {};
 
   function syncInputs() {
     list.querySelectorAll('input[data-vp]').forEach(function(inp){
       cfg.prices[inp.getAttribute('data-vp')] = parseFloat(inp.value) || 0;
     });
+    list.querySelectorAll('select[data-vram]').forEach(function(sel){
+      cfg.rams[sel.getAttribute('data-vram')] = sel.value || '';
+    });
     list.querySelectorAll('select[data-vimg]').forEach(function(sel){
       if (!cfg.images) cfg.images = {};
       cfg.images[sel.getAttribute('data-vimg')] = sel.value || '';
     });
+  }
+
+  function ramChoices(current) {
+    var arr = (typeof cfg.ramChoicesFn === 'function') ? cfg.ramChoicesFn() : (cfg.ramValues || []);
+    arr = (arr || []).slice();
+    (cfg.selected || []).forEach(function(v){ if (cfg.rams[v] && arr.indexOf(cfg.rams[v]) === -1) arr.push(cfg.rams[v]); });
+    if (current && arr.indexOf(current) === -1) arr.push(current);
+    return arr;
   }
 
   function renderGrid() {
@@ -4040,8 +4118,10 @@ function createVariantEditor(cfg) {
         var v = btn.getAttribute('data-v');
         var i = cfg.selected.indexOf(v);
         if (i === -1) cfg.selected.push(v); else cfg.selected.splice(i, 1);
+        if (cfg.kind === 'storage' && i === -1 && cfg.rams[v] == null) cfg.rams[v] = '';
         renderGrid();
         renderList();
+        if (typeof cfg.onChange === 'function') cfg.onChange();
       });
     });
   }
@@ -4057,9 +4137,23 @@ function createVariantEditor(cfg) {
     list.innerHTML = sel.map(function(v){
       var val = (cfg.prices[v] != null) ? cfg.prices[v] : '';
       var label = cfg.kind === 'weight' ? v + ' كجم' : v;
-      var html = '<div class="vp-row"><span class="vp-label">' + chzEsc(label) + '</span>' +
+      var html = '<div class="vp-row' + (cfg.kind === 'storage' && !cfg.ramDisabled ? ' vp-storage' : '') + '">' +
+        '<span class="vp-label">' + chzEsc(label) + '</span>' +
         '<input type="number" class="vp-input" data-vp="' + chzEsc(v) + '" min="0" step="1" value="' + chzEsc(val) + '" placeholder="' + (cfg.kind === 'weight' ? 'السعر (ر.ي)' : 'فرق السعر (ر.ي)') + '">' +
         '<span class="vp-unit">ر.ي</span>';
+      if (cfg.kind === 'storage' && !cfg.ramDisabled) {
+        var curRam = cfg.rams[v] || '';
+        var choices = ramChoices(curRam);
+        html += '<div class="vp-ram-line">' +
+          '<span class="vp-unit">🧠 الرام المدمج</span>' +
+          '<select class="vp-input vp-ram-select" data-vram="' + chzEsc(v) + '">' +
+            '<option value="">— اختر الرام —</option>' +
+            choices.map(function(r){
+              return '<option value="' + chzEsc(r) + '"' + (curRam === r ? ' selected' : '') + '>' + chzEsc(r) + '</option>';
+            }).join('') +
+          '</select>' +
+        '</div>';
+      }
       if (cfg.kind === 'weight') {
         var cur = (cfg.images && cfg.images[v]) || '';
         html += '<select class="vp-input" data-vimg="' + chzEsc(v) + '">' +
@@ -4076,18 +4170,79 @@ function createVariantEditor(cfg) {
 
   renderGrid();
   renderList();
-  return { sync: syncInputs, refresh: function(){ renderGrid(); renderList(); }, renderList: renderList };
+  return {
+    sync: syncInputs,
+    refresh: function(){ renderGrid(); renderList(); },
+    renderList: renderList,
+    renderGrid: renderGrid,
+    setRamDisabled: function(disabled) {
+      if (cfg.kind !== 'storage') return;
+      syncInputs();
+      cfg.ramDisabled = !!disabled;
+      renderList();
+    }
+  };
 }
 
 // محررات نموذج الإضافة
 var addVariantEditors = null;
 function initAddVariantEditors() {
   var imgFn = function(){ return (state.images || []).map(function(i){ return i.url || i.data; }).filter(Boolean); };
+  var ramChoicesFn = function(){
+    return (state.selectedRams && state.selectedRams.length) ? state.selectedRams.slice() : VARIANT_VALUES.ram.slice();
+  };
   addVariantEditors = {
-    ram: createVariantEditor({ gridId:'ramGrid', listId:'ramPrices', kind:'ram', values:VARIANT_VALUES.ram, selected:state.selectedRams, prices:state.ramPrices, imageUrls:imgFn }),
-    storage: createVariantEditor({ gridId:'storageGrid', listId:'storagePrices', kind:'storage', values:VARIANT_VALUES.storage, selected:state.selectedStorages, prices:state.storagePrices, imageUrls:imgFn }),
+    ram: createVariantEditor({
+      gridId:'ramGrid', listId:'ramPrices', kind:'ram', values:VARIANT_VALUES.ram,
+      selected:state.selectedRams, prices:state.ramPrices, imageUrls:imgFn,
+      onChange: function(){ if (addVariantEditors && addVariantEditors.storage) { addVariantEditors.storage.sync(); addVariantEditors.storage.renderList(); } }
+    }),
+    storage: createVariantEditor({
+      gridId:'storageGrid', listId:'storagePrices', kind:'storage', values:VARIANT_VALUES.storage,
+      selected:state.selectedStorages, prices:state.storagePrices, rams:state.storageRam,
+      ramValues:VARIANT_VALUES.ram, ramChoicesFn:ramChoicesFn, ramDisabled:state.ramDisabled, imageUrls:imgFn
+    }),
     weight: createVariantEditor({ gridId:'weightGrid', listId:'weightPrices', kind:'weight', values:VARIANT_VALUES.weight, selected:state.selectedWeights, prices:state.weightData, images:state.weightImages, imageUrls:imgFn })
   };
+  if (state.ramDisabled) addVariantEditors.storage.setRamDisabled(true);
+}
+
+// هل المنتج آيفون؟ (آيفون = تخزين فقط بدون رام)
+function chzIsIphoneProduct(brand, name) {
+  var b = String(brand || '').toLowerCase();
+  var n = String(name || '').toLowerCase();
+  return b.indexOf('apple') > -1 || b.indexOf('أبل') > -1 || b.indexOf('ابل') > -1 ||
+         n.indexOf('iphone') > -1 || n.indexOf('آيفون') > -1 || n.indexOf('ايفون') > -1;
+}
+
+function chzSetIphoneMode(checked) {
+  state.ramDisabled = !!checked;
+  var f = document.getElementById('pf-ram-field');
+  if (f) f.style.display = checked ? 'none' : '';
+  if (addVariantEditors && addVariantEditors.storage) addVariantEditors.storage.setRamDisabled(!!checked);
+}
+
+function chzDetectIphoneAdd() {
+  var brand = document.getElementById('pf-brand');
+  var name = document.getElementById('pf-name');
+  if (!chzIsIphoneProduct(brand && brand.value, name && name.value)) return;
+  var cb = document.getElementById('pf-iphone-mode');
+  if (cb && !cb.checked) { cb.checked = true; chzSetIphoneMode(true); }
+}
+
+function chzEditSetIphoneMode(checked) {
+  var f = document.getElementById('ep-ram-field');
+  if (f) f.style.display = checked ? 'none' : '';
+  var ev = window.__epVariants;
+  if (ev && ev.storage && ev.storage.editor) ev.storage.editor.setRamDisabled(!!checked);
+}
+
+function chzDetectIphoneEdit() {
+  var brand = document.getElementById('ep-brand');
+  var name = document.getElementById('ep-name');
+  if (!chzIsIphoneProduct(brand && brand.value, name && name.value)) return;
+  var cb = document.getElementById('ep-iphone-mode');
+  if (cb && !cb.checked) { cb.checked = true; chzEditSetIphoneMode(true); }
 }
 
 function syncAddVariantEditors() {
@@ -4607,6 +4762,7 @@ async function chzAiFillProduct(force) {
     }
 
     if (filled.length) {
+      chzDetectIphoneAdd();
       chzAiStatus('✅ تمت تعبئة ' + filled.join(' + ') + ' من الصور — عدّل ما تريد ثم أكمل.', 'ok');
       if (typeof showToast === 'function') showToast('✨ تم التوليد — يمكنك التعديل', 'success');
     } else {
@@ -4742,6 +4898,7 @@ async function chzAiFillEdit(force) {
     }
 
     if (filled.length) {
+      if (typeof chzDetectIphoneEdit === 'function') chzDetectIphoneEdit();
       chzAiStatus('✅ تمت تعبئة ' + filled.join(' + ') + ' — عدّل ما تريد ثم احفظ.', 'ok', 'ep-ai-status');
       if (typeof showToast === 'function') showToast('✨ تم التوليد — يمكنك التعديل', 'success');
     } else {
@@ -4867,6 +5024,15 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
   // مزامنة أسعار الخيارات من الحقول قبل الحفظ
   syncAddVariantEditors();
 
+  // للأندرويد: كل سعة تخزين لازم يكون معها رام مدمج
+  if (!state.ramDisabled && (state.selectedStorages || []).length) {
+    var missingRam = state.selectedStorages.filter(function(v){ return !state.storageRam[v]; });
+    if (missingRam.length) {
+      showToast('⚠️ اختر الرام المدمج لكل سعة تخزين: ' + missingRam.join('، '), 'error');
+      return;
+    }
+  }
+
   // ═══ حساب الأسعار المحولة (YER / SAR / USD) ═══
   var rates = state.exchangeRates || { YER: 1, SAR: 135, USD: 505 };
   var priceYER = price;
@@ -4883,6 +5049,14 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
 
   var priceSAR = priceYER / (rates.SAR || 135);
   var priceUSD = priceYER / (rates.USD || 505);
+
+  var ramList = state.ramDisabled ? [] : (state.selectedRams || []).slice();
+  if (!state.ramDisabled) {
+    (state.selectedStorages || []).forEach(function(v){
+      var r = state.storageRam[v];
+      if (r && ramList.indexOf(r) === -1) ramList.push(r);
+    });
+  }
 
   const product = {
     id: 'P' + Date.now(),
@@ -4907,8 +5081,9 @@ document.getElementById('addProductForm').addEventListener('submit', function(e)
     sizes: [...state.selectedSizes],
     shoeSizes: [...(state.selectedShoeSizes || [])],
     kidSizes: [...(state.selectedKidSizes || [])],
-    ramOptions: (state.selectedRams || []).map(function(v){ return { value: v, price: Number(state.ramPrices[v]) || 0 }; }),
-    storageOptions: (state.selectedStorages || []).map(function(v){ return { value: v, price: Number(state.storagePrices[v]) || 0 }; }),
+    ramOptions: ramList.map(function(v){ return { value: v, price: Number(state.ramPrices[v]) || 0 }; }),
+    storageOptions: (state.selectedStorages || []).map(function(v){ return { value: v, price: Number(state.storagePrices[v]) || 0, ram: state.ramDisabled ? '' : (state.storageRam[v] || '') }; }),
+    ramDisabled: !!state.ramDisabled,
     weightOptions: (state.selectedWeights || []).slice().sort(function(a,b){ return Number(a) - Number(b); }).map(function(kg){
       return { kg: Number(kg), label: kg + ' كجم', price: Number(state.weightData[kg]) || 0, image: (state.weightImages && state.weightImages[kg]) || '' };
     }),
@@ -5295,6 +5470,14 @@ function resetForm(){
   state.selectedKidSizes = [];
   if (state.selectedRams) state.selectedRams.length = 0;
   if (state.selectedStorages) state.selectedStorages.length = 0;
+  state.storageRam = state.storageRam || {};
+  Object.keys(state.storageRam).forEach(function(k){ delete state.storageRam[k]; });
+  state.ramDisabled = false;
+  var iphoneCbAdd = document.getElementById('pf-iphone-mode');
+  if (iphoneCbAdd) iphoneCbAdd.checked = false;
+  var ramFieldAdd = document.getElementById('pf-ram-field');
+  if (ramFieldAdd) ramFieldAdd.style.display = '';
+  if (addVariantEditors && addVariantEditors.storage) addVariantEditors.storage.setRamDisabled(false);
   if (state.selectedWeights) state.selectedWeights.length = 0;
   state.ramPrices = state.ramPrices || {};
   state.storagePrices = state.storagePrices || {};
@@ -5440,6 +5623,11 @@ function logout(){
 renderColors();
 initAddVariantEditors();
 calculateAutoRates();
+
+var _pfBrandEl = document.getElementById('pf-brand');
+if (_pfBrandEl) _pfBrandEl.addEventListener('change', chzDetectIphoneAdd);
+var _pfNameEl = document.getElementById('pf-name');
+if (_pfNameEl) _pfNameEl.addEventListener('blur', chzDetectIphoneAdd);
 
 // ربط onAuthReady — يُستدعى من onAuthStateChanged
 window.onAuthReady = function(user, cat) {
