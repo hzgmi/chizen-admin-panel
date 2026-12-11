@@ -221,7 +221,7 @@ async function doLogin() {
     showSuccess(isSuperRole ? '✅ مرحباً — مدير عام (جميع الأقسام)' : '✅ مرحباً — القسم: ' + roleInfo.category);
     console.log('[LOGIN] ✓ cat_manager, redirecting to cat-manager-final.html');
     setTimeout(function() {
-      window.location.href = 'cat-manager-final.html?v=ai2';
+      window.location.href = 'cat-manager-final.html?v=ai3';
     }, 600);
   } catch (e) {
     console.error('[LOGIN] error:', e);
@@ -257,7 +257,7 @@ auth.onAuthStateChanged(async function(user) {
 
     if ((roleInfo.role === 'cat_manager' && roleInfo.category) || roleInfo.role === 'super_admin' || roleInfo.role === 'superadmin') {
       console.log('[AUTH-STATE] ✓ allowed role — redirecting');
-      window.location.href = 'cat-manager-final.html?v=ai2';
+      window.location.href = 'cat-manager-final.html?v=ai3';
     } else {
       // أي دور آخر → خروج صامت (لا توجيه)
       console.log('[AUTH-STATE] ✗ not cat_manager — staying on login');

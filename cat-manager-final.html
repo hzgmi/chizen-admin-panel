@@ -722,7 +722,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
       <span class="icon">🧹</span> مسح البيانات المحلية
     </button>
   </nav>
-  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.3</div>
+  <div class="sidebar-footer">شيزن © 2025<br>الإصدار 5.4</div>
 </aside>
 
 <main class="main">
@@ -845,11 +845,11 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
         <div class="form-section">
           <div class="form-section-title"><span class="num">1</span> الصور <span style="font-size:10px;font-weight:700;color:#94a3b8;">— ابدأ من هنا</span></div>
           <div class="form-field">
-            <label>صور المنتج <span class="req">*</span> <span class="opt">(1-5)</span></label>
+            <label>صور المنتج <span class="req">*</span> <span class="opt">(1-10)</span></label>
             <div class="images-input-wrapper" onclick="document.getElementById('pf-images-input').click()">
               <div class="images-upload-icon">📸</div>
               <div class="images-upload-text">اضغط لاختيار الصور</div>
-              <div class="images-upload-hint">PNG, JPG, WEBP — حتى 5 صور</div>
+              <div class="images-upload-hint">PNG, JPG, WEBP — حتى 10 صور</div>
               <input type="file" id="pf-images-input" accept="image/*" multiple onchange="handleImages(event)">
             </div>
             <div class="images-preview" id="pf-images-preview"></div>
@@ -858,7 +858,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
                 <span class="chz-ai-icon">✨</span>
                 <div>
                   <b>تعبئة ذكية من الصور</b>
-                  <small>الذكاء الاصطناعي يقرأ الصور ويكتب الاسم والوصف والمميزات تلقائياً — ويمكنك تعديلها كما تريد.</small>
+                  <small>الذكاء الاصطناعي يقرأ الصور ويكتب الاسم والوصف والمميزات والمواصفات تلقائياً — ويمكنك تعديلها كما تريد.</small>
                 </div>
                 <button type="button" class="chz-ai-btn" id="pf-ai-btn" onclick="chzAiRefill()">توليد الآن</button>
               </div>
@@ -1092,7 +1092,7 @@ body{background:var(--light);color:var(--dark);overflow-x:hidden;font-size:13px}
           <div class="form-field">
             <label>اختر الأوزان المتوفرة</label>
             <div class="sizes-grid" id="weightGrid"></div>
-            <small style="color:#64748b; font-size:11px;">ارفع صور المنتج أولاً (حتى 5)، ثم اختر الأوزان وحدّد لكل وزن <b>سعره الكامل</b> بالريال اليمني وصورته. عند نقر العميل على الوزن يتغيّر السعر والصورة تلقائياً (مثل نظام الألوان).</small>
+            <small style="color:#64748b; font-size:11px;">ارفع صور المنتج أولاً (حتى 10)، ثم اختر الأوزان وحدّد لكل وزن <b>سعره الكامل</b> بالريال اليمني وصورته. عند نقر العميل على الوزن يتغيّر السعر والصورة تلقائياً (مثل نظام الألوان).</small>
           </div>
           <div class="variant-price-list" id="weightPrices"></div>
         </div>
@@ -3394,7 +3394,7 @@ function editProduct(id) {
       <div class="form-section-title"><span class="num">1</span> الصور</div>
       <div class="form-field">
         <div id="ep-images-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;"></div>
-        <label>➕ إضافة صور (حتى 5 صور كحد أقصى)</label>
+        <label>➕ إضافة صور (حتى 10 صور كحد أقصى)</label>
         <input type="file" id="ep-new-image" accept="image/*" multiple style="padding:8px; border:1px dashed #ccc; border-radius:8px; width:100%; box-sizing:border-box;">
         <small style="color:#64748b; font-size:11px;">⭐ لتعيين الصورة الرئيسية، و× للحذف. تُحفظ تغييرات الصور عند الضغط على «حفظ».</small>
         <div id="ep-upload-status" style="font-size:11px;font-weight:700;color:#7c3aed;margin-top:5px;"></div>
@@ -3404,11 +3404,11 @@ function editProduct(id) {
           <span class="chz-ai-icon">✨</span>
           <div>
             <b>تعبئة ذكية من الصور</b>
-            <small>يقرأ الذكاء الاصطناعي صور المنتج ويعيد كتابة الاسم والوصف والمميزات — ويمكنك تعديلها بعد ذلك.</small>
+            <small>يقرأ الذكاء الاصطناعي صور المنتج ويعيد كتابة الاسم والوصف والمميزات والمواصفات — ويمكنك تعديلها بعد ذلك.</small>
           </div>
           <button type="button" class="chz-ai-btn" id="ep-ai-btn" onclick="chzAiEditRefill()">توليد الآن</button>
         </div>
-        <div class="chz-ai-status" id="ep-ai-status">اضغط «توليد الآن» لكتابة البيانات من صور المنتج.</div>
+        <div class="chz-ai-status" id="ep-ai-status">اضغط «توليد الآن» لكتابة الاسم والوصف والمميزات والمواصفات من صور المنتج.</div>
       </div>
     </div>
 
@@ -3700,7 +3700,7 @@ function editProduct(id) {
 
   // الصور والألوان
   renderEditImages();
-  chzAiStatus('اضغط «توليد الآن» لكتابة البيانات من صور المنتج.', '', 'ep-ai-status');
+  chzAiStatus('اضغط «توليد الآن» لكتابة الاسم والوصف والمميزات والمواصفات من صور المنتج.', '', 'ep-ai-status');
   chzAiSetButton(false, 'ep-ai-btn');
 
   // الأسعار
@@ -3725,8 +3725,8 @@ function editProduct(id) {
       var files = Array.from(e.target.files || []).filter(function(f){ return f && f.type && f.type.startsWith('image/'); });
       if (!files.length) { e.target.value = ''; return; }
       var current = window.__epImages || [];
-      var room = 5 - current.length;
-      if (room <= 0) { showToast('⚠️ الحد الأقصى 5 صور', 'error'); e.target.value = ''; return; }
+      var room = 10 - current.length;
+      if (room <= 0) { showToast('⚠️ الحد الأقصى 10 صور', 'error'); e.target.value = ''; return; }
       files = files.slice(0, room);
       var statusEl = document.getElementById('ep-upload-status');
       var ok = 0, fail = 0;
@@ -4183,8 +4183,8 @@ async function uploadToWorker(file) {
 
 async function handleImages(event){
   const files = Array.from(event.target.files);
-  if (state.images.length + files.length > 5) {
-    showToast('⚠️ حد أقصى 5 صور', 'error');
+  if (state.images.length + files.length > 10) {
+    showToast('⚠️ حد أقصى 10 صور', 'error');
     event.target.value = '';
     return;
   }
@@ -4431,16 +4431,27 @@ async function chzAiGenerate(cfg, parts) {
     contents: [{ parts: parts }],
     generationConfig: {
       temperature: 0.45,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 1600,
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
         properties: {
           name: { type: 'STRING' },
           description: { type: 'STRING' },
-          features: { type: 'ARRAY', items: { type: 'STRING' } }
+          features: { type: 'ARRAY', items: { type: 'STRING' } },
+          specs: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                key: { type: 'STRING' },
+                value: { type: 'STRING' }
+              },
+              required: ['key', 'value']
+            }
+          }
         },
-        required: ['name', 'description', 'features']
+        required: ['name', 'description', 'features', 'specs']
       }
     }
   };
@@ -4466,6 +4477,29 @@ function chzAiCategoryLabel() {
   return cat;
 }
 
+// تحويل مواصفات الذكاء الاصطناعي إلى أزواج {key, value}
+function chzAiSpecPairs(specs) {
+  var arr = [];
+  if (Array.isArray(specs)) {
+    specs.forEach(function(s) {
+      if (!s) return;
+      if (typeof s === 'string') {
+        var idx = s.search(/[:：]/);
+        if (idx > 0) arr.push({ key: s.slice(0, idx).trim(), value: s.slice(idx + 1).trim() });
+      } else {
+        var k = String(s.key || s.name || s.label || '').trim();
+        var v = String(s.value != null ? s.value : (s.val != null ? s.val : '')).trim();
+        if (k) arr.push({ key: k, value: v });
+      }
+    });
+  } else if (specs && typeof specs === 'object') {
+    Object.keys(specs).forEach(function(k) {
+      arr.push({ key: String(k).trim(), value: String(specs[k] == null ? '' : specs[k]).trim() });
+    });
+  }
+  return arr.filter(function(s) { return s.key && s.value; }).slice(0, 12);
+}
+
 async function chzAiFillProduct(force) {
   if (_chzAiBusy) return;
   var imgs = (state.images || []).filter(function(i){ return i && i._file; });
@@ -4480,7 +4514,7 @@ async function chzAiFillProduct(force) {
   var featEl = document.getElementById('pf-features');
   if (!nameEl || !descEl || !featEl) return;
 
-  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim();
+  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim() || !Object.keys(getSpecs()).length;
   if (!need) {
     chzAiStatus('الحقول مكتملة — اضغط «توليد الآن» لإعادة الكتابة من الصور.', '');
     return;
@@ -4499,7 +4533,7 @@ async function chzAiFillProduct(force) {
       return;
     }
 
-    var selected = imgs.slice(0, 4);
+    var selected = imgs.slice(0, 6);
     var parts = [];
     for (var i = 0; i < selected.length; i++) {
       try {
@@ -4525,8 +4559,9 @@ async function chzAiFillProduct(force) {
       '1) الاسم: اسم تجاري قصير (3 إلى 10 كلمات)، يذكر الماركة أو النوع أو الموديل إن كان واضحاً في الصورة. بدون سعر وبدون علامات مبالغة.\n' +
       '2) الوصف: من جملتين إلى أربع جمل عربية بسيطة وجذابة، تصف المنتج واستخدامه وما يميزه مما يظهر فعلاً في الصور.\n' +
       '3) المميزات: من 4 إلى 6 نقاط قصيرة، كل نقطة في عنصر مستقل داخل مصفوفة، واقعية ومستندة إلى الصورة.\n' +
-      '4) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً.\n' +
-      'أعد JSON فقط بالحقول: name, description, features.';
+      '4) المواصفات: من 4 إلى 8 مواصفات واقعية بصيغة مفتاح/قيمة بالعربية (مثل: البطارية / 5000mAh، الخامة / قطن، المقاس / 30 مل). اعتمد على ما يظهر في الصورة أو ما هو معروف عن هذا النوع، وبدون أرقام مختلقة.\n' +
+      '5) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً واترك القيمة قصيرة.\n' +
+      'أعد JSON فقط بالحقول: name, description, features, specs. حيث specs مصفوفة من عناصر {key, value}.';
 
     parts.unshift({ text: prompt });
     var raw = await chzAiGenerate(cfg, parts);
@@ -4560,6 +4595,17 @@ async function chzAiFillProduct(force) {
       filled.push('المميزات');
     }
 
+    var specPairs = chzAiSpecPairs(obj.specs);
+    if ((force || !Object.keys(getSpecs()).length) && specPairs.length) {
+      var specList = document.getElementById('pf-specs-list');
+      if (specList) {
+        specList.innerHTML = '';
+        specPairs.forEach(function(s) { addSpecRow(s.key, s.value); });
+        chzAiFlash(specList);
+        filled.push('المواصفات');
+      }
+    }
+
     if (filled.length) {
       chzAiStatus('✅ تمت تعبئة ' + filled.join(' + ') + ' من الصور — عدّل ما تريد ثم أكمل.', 'ok');
       if (typeof showToast === 'function') showToast('✨ تم التوليد — يمكنك التعديل', 'success');
@@ -4584,7 +4630,7 @@ function chzAiRefill() {
 // ✨ التوليد داخل نافذة تعديل المنتج (من الصور الحالية + الجديدة)
 async function chzAiFillEdit(force) {
   if (_chzAiBusy) return;
-  var urls = (window.__epImages || []).filter(Boolean).slice(0, 4);
+  var urls = (window.__epImages || []).filter(Boolean).slice(0, 6);
   if (!urls.length) {
     chzAiStatus('أضف صورة أولاً ليبدأ التوليد.', '', 'ep-ai-status');
     return;
@@ -4594,7 +4640,7 @@ async function chzAiFillEdit(force) {
   var featEl = document.getElementById('ep-features');
   if (!nameEl || !descEl || !featEl) return;
 
-  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim();
+  var need = force || !nameEl.value.trim() || !descEl.value.trim() || !featEl.value.trim() || !Object.keys(chzEditGetSpecs()).length;
   if (!need) {
     chzAiStatus('الحقول مكتملة — اضغط «توليد الآن» لإعادة الكتابة من الصور.', '', 'ep-ai-status');
     return;
@@ -4648,8 +4694,9 @@ async function chzAiFillEdit(force) {
       '1) الاسم: اسم تجاري قصير (3 إلى 10 كلمات)، يذكر الماركة أو النوع أو الموديل إن كان واضحاً. بدون سعر.\n' +
       '2) الوصف: من جملتين إلى أربع جمل عربية بسيطة وجذابة، تصف المنتج مما يظهر فعلاً في الصور.\n' +
       '3) المميزات: من 4 إلى 6 نقاط قصيرة، كل نقطة في عنصر مستقل داخل مصفوفة.\n' +
-      '4) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً.\n' +
-      'أعد JSON فقط بالحقول: name, description, features.';
+      '4) المواصفات: من 4 إلى 8 مواصفات واقعية بصيغة مفتاح/قيمة بالعربية (مثل: البطارية / 5000mAh، الخامة / قطن، المقاس / 30 مل). اعتمد على ما يظهر في الصورة أو ما هو معروف عن هذا النوع، وبدون أرقام مختلقة.\n' +
+      '5) لا تخترع أرقاماً أو مواصفات غير ظاهرة. إن كانت الصورة غير واضحة فاكتب وصفاً عاماً آمناً واترك القيمة قصيرة.\n' +
+      'أعد JSON فقط بالحقول: name, description, features, specs. حيث specs مصفوفة من عناصر {key, value}.';
 
     parts.unshift({ text: prompt });
     var raw = await chzAiGenerate(cfg, parts);
@@ -4681,6 +4728,17 @@ async function chzAiFillEdit(force) {
       featEl.value = feats;
       chzAiFlash(featEl);
       filled.push('المميزات');
+    }
+
+    var specPairs = chzAiSpecPairs(obj.specs);
+    if ((force || !Object.keys(chzEditGetSpecs()).length) && specPairs.length) {
+      var specList = document.getElementById('ep-specs-list');
+      if (specList) {
+        specList.innerHTML = '';
+        specPairs.forEach(function(s) { chzEditSpecRow(s.key, s.value); });
+        chzAiFlash(specList);
+        filled.push('المواصفات');
+      }
     }
 
     if (filled.length) {
