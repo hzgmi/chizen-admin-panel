@@ -12,15 +12,35 @@
     } catch(e) { return '—'; }
   }
 
-  async function notifyCustomer(cid, title, body, event, icon) {
+  async function notifyCustomer(cid, title, body, event, icon, orderId) {
     if (!cid) return;
+    var db = firebase.firestore();
+    var deepLink = orderId ? ('orders/' + orderId) : 'orders';
+
+    // 1) إشعار داخل التطبيق
     try {
-      await firebase.firestore().collection('notifications').add({
+      await db.collection('notifications').add({
         userId: cid, title: title, body: body,
         type: 'order', event: event, icon: icon || '📦',
+        deepLink: deepLink, important: true,
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     } catch(e) { console.warn('[notify]', e.message); }
+
+    // 2) إشعار خارجي فوري (الهاتف) — يقرأه المرسل الفوري من push_queue
+    try {
+      await db.collection('push_queue').add({
+        userId: cid,
+        title: title,
+        body: body,
+        type: 'order',
+        event: event,
+        important: true,
+        data: { deepLink: deepLink, event: event, type: 'order' },
+        status: 'pending',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch(e) { console.warn('[notify] push', e.message); }
   }
 
   // ═══ 1. استلام من المورد ═══
@@ -48,7 +68,7 @@
       await notifyCustomer(o.customerId || o.userId,
         '📦 تم استلام طلبك من المورد',
         'طلبك #' + orderId.slice(-6) + ' جاهز للتوصيل',
-        'order_picked_up', '📦');
+        'order_picked_up', '📦', orderId);
 
       alert('✅ تم الاستلام — يمكنك الآن بدء التوصيل');
       if (window.renderContent) window.renderContent();
@@ -86,7 +106,7 @@
       await notifyCustomer(o.customerId || o.userId,
         '🚚 طلبك في الطريق إليك',
         'رمز التسليم: ' + otp + ' — يرجى إعطاؤه للمندوب عند الاستلام',
-        'order_on_the_way', '🚚');
+        'order_on_the_way', '🚚', orderId);
 
       alert('✅ بدأ التوصيل\n\n🔐 رمز التسليم للعميل: ' + otp + '\n\n(تم إشعار العميل بالرمز — اطلبه منه عند التسليم)');
       if (window.renderContent) window.renderContent();
@@ -140,7 +160,7 @@
       await notifyCustomer(o.customerId || o.userId,
         '✅ تم تسليم طلبك بنجاح',
         'شكراً لثقتك في CHIZEN — افتح التطبيق لعرض سند الاستلام',
-        'order_delivered', '✅');
+        'order_delivered', '✅', orderId);
 
       // محاولة احتساب العمولة (إن كان المحرك جاهز)
       if (window.CommissionEngine && typeof CommissionEngine.computeForOrder === 'function') {
