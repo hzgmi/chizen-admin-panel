@@ -172,6 +172,11 @@
           type: 'commission', event: 'commission_earned', icon: '💰',
           read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
         }).catch(function(){});
+        if (window.chzPush) window.chzPush(r.deliveryMgrId, {
+          title: '💰 تم تأكيد عمولتك',
+          body: 'طلب #' + (r.orderNumber || '') + ' — عمولة ' + commissionAmount + ' ر.ي',
+          type: 'commission', event: 'commission_earned', important: true, deepLink: 'notifications'
+        });
       }
       alert('✅ تم التأكيد + عمولة ' + commissionAmount + ' ر للمندوب');
       await loadReceipts();
@@ -206,6 +211,11 @@
           type: 'warning', event: 'receipt_disputed', icon: '⚠️',
           read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
         }).catch(function(){});
+        if (window.chzPush) window.chzPush(r.deliveryMgrId, {
+          title: '⚠️ اعتراض على السند',
+          body: 'طلب #' + (r.orderNumber || '') + ': ' + reason.trim(),
+          type: 'warning', event: 'receipt_disputed', important: true, deepLink: 'notifications'
+        });
       }
       alert('❌ تم إرسال الاعتراض للمندوب');
       await loadReceipts();

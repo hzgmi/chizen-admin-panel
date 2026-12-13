@@ -161,6 +161,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(124,58,237,0.18) 0%,trans
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="push-bridge.js?v=20261213a"></script>
 <script src="fulfillment-engine.js"></script>
 <script>
 var auth, db;
@@ -1286,6 +1287,13 @@ async function rejectPayment(orderId, reason){
         type: 'warning', event: 'payment_rejected', icon: '❌', important: true,
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(){});
+      // إشعار خارجي فوري للهاتف
+      if (window.chzPush) window.chzPush(custId, {
+        title: '❌ تم رفض دفعتك',
+        body: 'طلب #' + orderId.slice(-6) + ' — السبب: ' + reason,
+        type: 'payment', event: 'payment_rejected', important: true,
+        deepLink: 'orders/' + orderId, orderId: orderId
+      });
     }
     
     toast('تم رفض الدفع', 'error');
@@ -1677,6 +1685,11 @@ window.accountantAddTransaction = function(){
           read: false,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         }).catch(function(){});
+        if (window.chzPush) window.chzPush(userId, {
+          title: '💼 معاملة جديدة',
+          body: (type === 'advance' ? 'تقدمة' : type === 'deduction' ? 'خصم' : type === 'paid' ? 'دفعة' : type === 'expense' ? 'مصروف' : 'إيراد') + ': ' + amount.toFixed(0) + ' ر.ي' + (reason ? ' — ' + reason : ''),
+          type: 'info', event: 'accountant_transaction', important: false, deepLink: 'notifications'
+        });
       }
       
       toast('✅ تم الحفظ', 'success');
@@ -2699,6 +2712,11 @@ async function showIdVerification(){
           type: 'account', event: 'id_verified', icon: '✅',
           read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        if (window.chzPush) window.chzPush(uid, {
+          title: '✅ تم توثيق حسابك بنجاح',
+          body: 'أصبح بإمكانك استخدام الدفع عند الاستلام وفق شروط الخدمة.',
+          type: 'account', event: 'id_verified', important: true, deepLink: 'account'
+        });
       } catch(e) {}
       toast('✅ تم التوثيق', 'success');
       showIdVerification();
@@ -2724,6 +2742,11 @@ async function showIdVerification(){
           body: 'السبب: ' + reason + '. يرجى إعادة رفع صورة واضحة.',
           type: 'account', event: 'id_rejected', icon: '❌',
           read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        if (window.chzPush) window.chzPush(uid, {
+          title: '❌ تم رفض توثيق هويتك',
+          body: 'السبب: ' + reason + '. يرجى إعادة رفع صورة واضحة.',
+          type: 'account', event: 'id_rejected', important: true, deepLink: 'account'
         });
       } catch(e) {}
       toast('❌ تم رفض التوثيق', 'error');

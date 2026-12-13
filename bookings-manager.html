@@ -187,6 +187,7 @@ main{padding:8px 16px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="push-bridge.js?v=20261213a"></script>
 <script>
 (function(){
 'use strict';
@@ -800,6 +801,12 @@ async function sendQuote(id){
         read: false, bookingId: id,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      if (window.chzPush) window.chzPush(bk.userId, {
+        title: '💰 عرض سعر لحجزك',
+        body: 'السعر: ' + qAmount + ' ر.س — افتح تطبيقك للموافقة',
+        type: 'booking', event: 'booking_quote', important: true,
+        deepLink: 'booking', bookingId: id
+      });
     } catch(e){ console.warn('notif:', e.message); }
 
     toast('✅ تم إرسال عرض السعر (' + qAmount + ' ر.س)', 'ok');
@@ -844,6 +851,12 @@ async function sendQuote(id){
           type: 'booking', read: false,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        if (window.chzPush) window.chzPush(bk.userId, {
+          title: '❌ تم رفض إيصال الدفع',
+          body: 'السبب: ' + reason + '. يرجى رفع إيصال صحيح.',
+          type: 'booking', event: 'payment_rejected', important: true,
+          deepLink: 'booking', bookingId: id
+        });
       }
       toast('✅ تم رفض الإيصال وإبلاغ العميل', 'ok');
     } catch(e) { toast('❌ ' + e.message, 'err'); }
@@ -877,6 +890,12 @@ async function sendQuote(id){
           type: 'booking', event: 'booking_confirmed', icon: '✅',
           read: false, bookingId: id,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        if (window.chzPush) window.chzPush(bk.userId, {
+          title: '✅ تم تأكيد حجزك',
+          body: 'السعر النهائي: ' + (upd.finalPrice || bk.finalPrice) + ' ر.ي',
+          type: 'booking', event: 'booking_confirmed', important: true,
+          deepLink: 'booking', bookingId: id
         });
       } catch(e){ console.warn('notif:', e.message); }
       toast('✅ تم التأكيد', 'ok');

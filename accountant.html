@@ -145,7 +145,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(245,158,11,0.15) 0%,trans
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-
+<script src="push-bridge.js?v=20261213a"></script>
 <script>
 var auth, db;
 /* v292-full */
@@ -469,6 +469,11 @@ window.confirmReceipt = async function(id){
         type: 'commission', event: 'commission_earned', icon: '💰',
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(){});
+      if (window.chzPush) window.chzPush(r.deliveryMgrId, {
+        title: '💰 تم تأكيد عمولتك',
+        body: 'طلب #' + (r.orderNumber || '') + ' — عمولة ' + commissionAmount + ' ر.ي',
+        type: 'commission', event: 'commission_earned', important: true, deepLink: 'notifications'
+      });
     }
     // 6. Notify customer
     if(r.customerId){
@@ -479,6 +484,12 @@ window.confirmReceipt = async function(id){
         type: 'order', event: 'order_completed', icon: '✅',
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(){});
+      if (window.chzPush) window.chzPush(r.customerId, {
+        title: '✅ تم إكمال طلبك',
+        body: 'طلبك #' + (r.orderNumber || '') + ' مكتمل — شكراً لك!',
+        type: 'order', event: 'order_completed', important: true,
+        deepLink: 'orders/' + (r.orderId || ''), orderId: r.orderId || ''
+      });
     }
     alert('✅ تم التأكيد + عمولة ' + commissionAmount + ' ر للمندوب');
     await loadAll();
@@ -514,6 +525,11 @@ window.disputeReceipt = async function(id){
         type: 'warning', event: 'receipt_disputed', icon: '⚠️',
         read: false, createdAt: firebase.firestore.FieldValue.serverTimestamp()
       }).catch(function(){});
+      if (window.chzPush) window.chzPush(r.deliveryMgrId, {
+        title: '⚠️ اعتراض على السند',
+        body: 'طلب #' + (r.orderNumber || '') + ': ' + reason.trim(),
+        type: 'warning', event: 'receipt_disputed', important: true, deepLink: 'notifications'
+      });
     }
     try { await logAudit('receipt_disputed', id, reason.trim()); } catch(e){}
     alert('❌ تم إرسال الاعتراض للمندوب');

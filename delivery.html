@@ -159,6 +159,7 @@ main{padding:8px 12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="push-bridge.js?v=20261213a"></script>
 <script src="fulfillment-engine.js"></script>
 <script src="delivery-cycle.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -186,12 +187,19 @@ if(!window.notifyCustomer){
   window.notifyCustomer = function(customerId, payload){
     if(!window.FB.db || !customerId) return Promise.resolve();
     payload = payload || {};
-    return window.FB.db.collection('notifications').add({
+    var job = window.FB.db.collection('notifications').add({
       userId: customerId, title: payload.title||'', body: payload.body||'',
       type: payload.type||'info', event: payload.event||'', icon: payload.icon||'🔔',
       deepLink: payload.deepLink||'', read: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }).catch(function(e){ console.warn('[notifyCustomer]', e.message); });
+    // إشعار خارجي فوري للهاتف
+    if (window.chzPush) window.chzPush(customerId, {
+      title: payload.title || '', body: payload.body || '',
+      type: payload.type || 'order', event: payload.event || 'update',
+      important: true, deepLink: payload.deepLink || 'notifications'
+    });
+    return job;
   };
 }
 
@@ -762,6 +770,12 @@ async function sendToAccountant(id){
           deepLink: 'receipts/' + receiptRef.id, read: false,
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         }).catch(function(){}));
+        if (window.chzPush) window.chzPush(a.id, {
+          title: '📄 سند جديد للمراجعة',
+          body: 'طلب #' + id.slice(-6).toUpperCase() + ' — ' + (order.total || 0) + ' ر.ي',
+          type: 'receipt', event: 'receipt_received', important: true,
+          deepLink: 'receipts/' + receiptRef.id
+        });
       });
       await Promise.all(ps);
     } catch(e){ console.warn('[acc notify]', e.message); }
