@@ -17,6 +17,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e.reason;window._
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="push-bridge.js?v=20261213a"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',sans-serif;-webkit-tap-highlight-color:transparent}
 :root{
@@ -2260,7 +2261,7 @@ function renderOrders(){
   }).join('');
 }
 
-function notifyCustomerUnavailable(orderId){
+async function notifyCustomerUnavailable(orderId){
   const order = orders.find(o => o.id === orderId);
   if(!order) return;
 
@@ -2327,6 +2328,29 @@ function notifyCustomerUnavailable(orderId){
   } else if (cleanPhone.length === 9) {
     cleanPhone = '967' + cleanPhone;
   }
+
+  // إشعار داخل التطبيق + دفع خارجي فوري (بجانب واتساب)
+  try {
+    var _oS = await db.collection('orders').doc(orderId).get();
+    var _od = _oS.exists ? _oS.data() : {};
+    var _cid = _od.customerId || _od.userId || order.customerId || order.userId;
+    if (_cid) {
+      var _names = noItems.map(function(it){ return it.name || 'منتج'; }).slice(0, 3).join('، ');
+      var _nTitle = '⚠️ بعض أصناف طلبك غير متوفرة';
+      var _nBody = 'طلب #' + String(orderId).slice(-6) + ': ' + _names + (noItems.length > 3 ? ' وغيرها' : '') + ' — سنتواصل معك لتحديد الخيار المناسب.';
+      db.collection('notifications').add({
+        userId: _cid, title: _nTitle, body: _nBody,
+        type: 'order', event: 'items_unavailable', icon: '⚠️', important: true,
+        deepLink: 'orders/' + orderId, read: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function(){});
+      if (window.chzPush) window.chzPush(_cid, {
+        title: _nTitle, body: _nBody,
+        type: 'order', event: 'items_unavailable', important: true,
+        deepLink: 'orders/' + orderId, orderId: orderId
+      });
+    }
+  } catch(e) { console.warn('[unavailable notify]', e && e.message); }
 
   var url = 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(msg);
   window.open(url, '_blank');
